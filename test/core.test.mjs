@@ -110,12 +110,12 @@ test('scheduled session across midnight is due once', () => {
   c.roll(s, T('2026-12-15', '05:00')); assert.equal(c.due(s, T('2026-12-15', '05:01')).length, 0);
   assert.equal(c.due(s, T('2026-12-15', '23:00')).length, 0);
 });
-test('leagues move after two full weeks; redeeming leaves the week alone', () => {
+test('redeeming a reward spends XP once and never overspends', () => {
   const s = start('2026-11-01'); const week = (k, x) => { c.roll(s, T(k, '10:00')); s.days[k].sx = x; };
-  week('2026-11-02', 50); c.roll(s, T('2026-11-08', '10:00')); assert.equal(c.league(s, T('2026-11-08', '10:00')).name, 'Bronze');
-  week('2026-11-09', 80); let n = T('2026-11-15', '10:00'); c.roll(s, n); assert.equal(c.league(s, n).name, 'Silver');
-  week('2026-11-16', 10); n = T('2026-11-22', '10:00'); c.roll(s, n); assert.equal(c.league(s, n).name, 'Bronze');
-  week('2026-11-23', 100); n = T('2026-11-23', '11:00');
+  week('2026-11-02', 50);
+  week('2026-11-09', 80);
+  week('2026-11-16', 10);
+  week('2026-11-23', 100); const n = T('2026-11-23', '11:00');
   c.apply(s, { type: 'reward.save', value: { id: 'r', name: 'Book', cost: 200 } }, n);
   const a = { type: 'reward.redeem', id: 'r', key: 'k1' }; c.apply(s, a, n); c.apply(s, a, n);
   assert.equal(c.xpBalance(s, n), 40); assert.equal(c.weekXp(s, '2026-11-22', n), 100);

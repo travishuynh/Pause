@@ -5,7 +5,7 @@ A personal screen time app for iPhone. When you open an app you want to use less
 - **Intentions:** limits by opens, by time, or both, with a streak for keeping them
 - **Sessions:** timed blocks, scheduled or on demand, with [Foqos](https://github.com/awaseem/foqos) doing the actual blocking
 - **Real numbers:** Screen Time totals sent by an Apple Shortcuts automation
-- **XP, leagues and rewards:** you compete with your own past weeks
+- **XP and rewards:** you earn XP for keeping your limits and spend it on rewards you set
 
 It's a web app with no framework, no runtime dependencies and no build step: plain JavaScript, Vercel Functions and Redis. One person, one private key, no accounts. You can look around with sample data from the sign-in screen.
 
@@ -44,7 +44,7 @@ If the reply is `PAUSE`, open Pause from your Home Screen with the Open App acti
 
 - `npm test` checks the rules and the server.
 - `npm run dev` runs it at http://localhost:3000 with throwaway data.
-- `public/core.js` holds every rule: limits, streaks, XP, leagues and reading the Screen Time text.
+- `public/core.js` holds every rule: limits, streaks, XP and reading the Screen Time text.
 - `public/pause.html`, `pause.js` and `pause.css` are the pause screen.
 
 After 90 days, a day keeps its total and the apps that had intentions. Other apps' minutes for that day are dropped so the app stays fast.

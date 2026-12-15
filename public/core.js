@@ -1,7 +1,6 @@
 // All the rules live here. The server and the sample mode both use this file,
 // so what you see in the preview is what the real app does.
 
-export const LEAGUES = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'];
 export const DEFAULT_TZ = 'America/Toronto';
 
 const BAD = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'valueOf', 'hasOwnProperty']);
@@ -220,7 +219,7 @@ export function scheduleXp(sc, beast = sc.beast) {
   return sessionXp((((m(sc.end) - m(sc.start)) + 1440) % 1440 || 1440) * 6e4, beast);
 }
 
-/* ---------- XP and leagues ---------- */
+/* ---------- XP ---------- */
 
 export function dayXp(s, k, now) {
   const d = s.days[k];
@@ -237,25 +236,6 @@ export function xpBalance(s, now) {
   return Object.keys(s.days).reduce((a, k) => a + dayXp(s, k, now), 0) - s.redeemed.reduce((a, r) => a + r.cost, 0);
 }
 export const weekXp = (s, ws, now) => [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + dayXp(s, addDays(ws, i), now), 0);
-export function weeks(s, now) {
-  const cur = weekStart(todayOf(s, now)), out = [];
-  for (let w = weekStart(s.created); w <= cur; w = addDays(w, 7)) out.push({ start: w, xp: weekXp(s, w, now), current: w === cur, full: w >= s.created && w !== cur });
-  return out;
-}
-export function league(s, now) {
-  let level = 0;
-  const full = [];
-  for (const w of weeks(s, now).filter(x => x.full)) {
-    const prev = full.slice(-4);
-    full.push(w.xp);
-    if (!prev.length) continue;
-    const avg = prev.reduce((a, b) => a + b, 0) / prev.length;
-    if (w.xp > avg) level++; else if (w.xp < avg / 2) level--;
-    level = Math.min(LEAGUES.length - 1, Math.max(0, level));
-  }
-  const last = full.slice(-4);
-  return { level, name: LEAGUES[level], fullWeeks: full.length, average: last.length ? Math.round(last.reduce((a, b) => a + b, 0) / last.length) : 0 };
-}
 
 /* ---------- pause screen ---------- */
 

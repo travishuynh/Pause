@@ -23,7 +23,6 @@ const when = t => { const k = C.dateKey(t, S.settings.tz); return k === today() 
 const P = {
   home: '<path d="M11 3.4a1.6 1.6 0 0 1 2 0l7.3 6c.4.3.7.9.7 1.4V19a2 2 0 0 1-2 2h-4v-5.2a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1V21H5a2 2 0 0 1-2-2v-8.2c0-.5.3-1.1.7-1.4z"/>',
   cal: '<path d="M7 2a1 1 0 0 1 1 1v1h8V3a1 1 0 1 1 2 0v1a3 3 0 0 1 3 3v1.5H3V7a3 3 0 0 1 3-3V3a1 1 0 0 1 1-1M3 10.5h18V18a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3z"/>',
-  podium: '<path d="M9 4.5A1.5 1.5 0 0 1 10.500 3h3A1.500 1.500 0 0 1 15 4.500V21H9zM2 12.500A1.500 1.500 0 0 1 3.500 11H7.500v10h-4A1.500 1.500 0 0 1 2 19.500zM16.500 14h4a1.500 1.500 0 0 1 1.500 1.500v4a1.500 1.500 0 0 1-1.500 1.500h-4z"/>',
   glass: '<path d="M6 2h12a1 1 0 1 1 0 2h-.6v2.300c0 2-1 3.800-2.600 4.900L14 12l.8.8c1.600 1.100 2.600 2.900 2.600 4.900V20h.6a1 1 0 1 1 0 2H6a1 1 0 1 1 0-2h.6v-2.300c0-2 1-3.800 2.600-4.900L10 12l-.8-.8a6 6 0 0 1-2.600-4.900V4H6a1 1 0 0 1 0-2"/>',
   flame: '<path d="M12.700 1.800c.5 3.600 2.200 5 3.800 7 1.400 1.700 2.500 3.500 2.500 6a7 7 0 0 1-14 0c0-2.600 1.300-4.600 2.700-6 .3 1.200.9 2 1.800 2.500.1-3.700 1-7 3.200-9.500"/>',
   star: '<path d="M11 2.800a1.100 1.100 0 0 1 2 0l2.300 4.900 5.300.7a1.100 1.100 0 0 1 .6 1.900l-3.900 3.700 1 5.300a1.100 1.100 0 0 1-1.600 1.200L12 17.900l-4.700 2.600a1.100 1.100 0 0 1-1.600-1.200l1-5.300-3.900-3.700a1.100 1.100 0 0 1 .6-1.900l5.300-.7z"/>',
@@ -134,10 +133,10 @@ function home() {
   const t = today(), j = C.judge(S, t, now()), q = S.days[t].q, doneQ = ['review', 'tip', 'session'].filter(x => q[x]).length, list = S.lists.find(l => l.id === start.list) || S.lists[0];
   const due = C.due(S, now())[0], rec = C.record(S), n = C.streak(S, now()), off = S.intentions.filter(i => !j.items.some(x => x.app === i.app));
   const quest = (k, label, a) => `<button class="row" data-a="${a}"><span class="tick ${q[k] ? 'on' : ''}">${ic('check', 15)}</span><span class="g">${label}</span>${q[k] ? '<span class="sub">Done</span>' : ''}${CH}</button>`;
-  return `<div class="wash"></div><h1>Home</h1>
+  return `<h1>Home</h1>
   ${sample ? `<div class="card" style="display:flex;align-items:center;flex-wrap:wrap;gap:.6rem"><p class="sub" style="flex:1 0 auto">${filled ? 'This is sample data.' : 'This is a preview.'}</p><button class="big soft small" data-a="${filled ? 'try-pause' : 'fill'}">${filled ? 'Try the pause screen' : 'Show sample data'}</button></div>` : ''}
   ${due ? `<div class="card"><div class="head teal">${ic('cal')}<span class="t">${e(due.name)}</span><span class="x">Until ${clock(due.endAt)}</span></div><p class="lead">${e(due.name)} is due. Start it to block ${e(listName(due.listId))}.</p><button class="big soft" data-a="start-due" data-v="${e(due.id)}">Start ${e(due.name)}</button></div>` : ''}
-  <div class="card" data-tour="streak"><div class="two"><span class="orange">${ic('flame')}${n} day streak</span><button class="amber" data-a="tab" data-v="board">${ic('star')}${num(C.xpBalance(S, now()))} XP</button></div>
+  <div class="card" data-tour="streak"><div class="two"><span class="orange">${ic('flame')}${n} day streak</span><button class="amber" data-a="rewards">${ic('star')}${num(C.xpBalance(S, now()))} XP</button></div>
   <div class="week">${[-6, -5, -4, -3, -2, -1, 0].map(i => { const k = C.addDays(t, i), st = C.judge(S, k, now()).status; return `<button class="${st}" data-a="day" data-v="${k}" aria-label="${date(k, { weekday: 'long', month: 'long', day: 'numeric' })}, ${status[st]}">${D[C.weekday(k)]}<span class="dot">${dot[st] || +k.slice(8)}</span></button>`; }).join('')}</div>
   ${j.broken ? '<p class="sub red" style="margin-top:.7rem">You went over an intention today, so ' + (n ? 'your streak ends tonight.' : 'it won\'t count toward a streak.') + '</p>' : ''}</div>
   <div class="card block" data-tour="block"><div class="head teal">${ic('shield')}<span class="t">Time blocked today</span><span class="x">${rec ? `Record ${dur(rec / 6e4)}` : 'No record yet'}</span></div>
@@ -162,19 +161,6 @@ function plans() {
   <button class="big soft" style="margin:.9rem 0 .7rem" data-a="schedule" data-v="new">New session</button>
   <p class="note">When a session is due, a start button appears here and on Home. Nothing is blocked until you start it.</p>
   ${left.length ? `<div class="sec"><h2>Suggestions</h2></div><div class="list">${left.map(p => `<div class="row"><span class="g"><b>${p.name}</b><span class="sub">${hm(p.start)} to ${hm(p.end)}, earns ${C.scheduleXp(p)} XP</span></span><button class="link" data-a="preset" data-v="${p.name}" aria-label="Add ${p.name}">Add</button></div>`).join('')}</div>` : ''}`;
-}
-
-function board() {
-  const all = C.weeks(S, now()), cur = all.at(-1), past = all.slice(0, -1).slice(-9), L = C.league(S, now()), rank = [...past, cur].sort((a, b) => b.xp - a.xp), top = Math.max(1, rank[0].xp);
-  const need = L.average + 1 - cur.xp, maxed = L.level === C.LEAGUES.length - 1;
-  const say = !L.fullWeeks ? 'Your first full week sets your average. Leagues start moving after two.' : cur.xp > L.average
-    ? `You're ahead of your ${L.average} XP average${L.fullWeeks < 1 || maxed ? '.' : `, enough to move up to ${C.LEAGUES[L.level + 1]}.`}`
-    : maxed ? `Stay above ${Math.ceil(L.average / 2)} XP this week to keep Diamond.` : `Earn ${need} more XP this week to move up to ${C.LEAGUES[L.level + 1]}.`;
-  return `<h1>Leaderboard</h1><div class="card"><div class="head amber">${ic('star')}<span class="t">${L.name} league</span><span class="x">Ends Saturday</span></div><p class="lead">${say}</p><div class="rule"></div><div class="num">${num(cur.xp)}<i>XP this week</i></div>
-  <div class="levels">${C.LEAGUES.map((l, i) => `<div class="${i <= L.level ? 'on' : ''} ${i === L.level ? 'me' : ''}"><i></i>${l}</div>`).join('')}</div></div>
-  <div class="sec"><h2>Your weeks</h2></div><div class="list" style="--in:2.7rem">${rank.map((w, i) => `<div class="row"><span style="width:1.1rem" class="${w.current ? 'amber' : 'sub'}"><b>${i + 1}</b></span><span class="g"><span class="pair">${w.current ? '<b>This week</b>' : `${date(w.start)} to ${date(C.addDays(w.start, 6))}`}<span class="${w.current ? '' : 'sub'}">${num(w.xp)} XP</span></span><div class="meter"><i style="width:${w.xp / top * 100}%;background:var(${w.current ? '--amber' : '--bar-big'})"></i></div></span></div>`).join('')}</div>
-  <p class="note">You're ranked against your own past weeks. Spending XP on a reward doesn't lower your week.</p>
-  <div class="sec"><h2>How you earn XP</h2></div><div class="list">${[['Finish a session', '10 an hour, up to 25'], ['Finish in Beast Mode', '5 extra'], ['Keep an intention', '10 each day'], ['Meet your daily goal', '10'], ['Finish all 3 quests', '10'], ['Back out of the pause screen', '5, up to 3 a day']].map(r => `<div class="row"><span class="g">${r[0]}</span><span class="v">${r[1]}</span></div>`).join('')}</div>`;
 }
 
 function appList(totals) {
@@ -300,7 +286,7 @@ const STOPS = [
   ['streak', 'Your streak', 'A day counts when you keep every intention until midnight. Tap any day to see how it went.'],
   ['block', 'Block apps now', 'Choose a list and a time, then start. Foqos blocks the apps while the timer runs.'],
   ['intentions', 'Your limits', 'These fill up through the day. Tap one to change it, or add another app.'],
-  ['tabs', 'Everything else', 'Your schedules, league and full screen time are down here.'],
+  ['tabs', 'Everything else', 'Your schedules and full screen time are down here.'],
 ];
 function tour() {
   const box = $('#tour');
@@ -340,7 +326,7 @@ const guideFoqos = () => openSheet({ title: 'Link Foqos', body: () => `<div clas
 
 /* ---------- drawing ---------- */
 
-const TABS = [['home', 'Home', 'home', home], ['plans', 'Schedules', 'cal', plans], ['board', 'Leaderboard', 'podium', board], ['usage', 'Screen Time', 'glass', usage]];
+const TABS = [['home', 'Home', 'home', home], ['plans', 'Schedules', 'cal', plans], ['usage', 'Screen Time', 'glass', usage]];
 function keepFocus(box, html) {
   const f = document.activeElement, q = f && box.contains(f) && (f.dataset.a ? `[data-a="${f.dataset.a}"]` : f.dataset.c ? `[data-c="${f.dataset.c}"]` : f.id ? `#${f.id}` : ''), v = f?.dataset?.v;
   box.innerHTML = html;
@@ -487,7 +473,8 @@ function rewards() {
       return `<div class="card"><div class="head amber">${ic('star')}<span class="t">Balance</span></div><div class="num" style="margin-top:.8rem">${num(bal)}<i>XP</i></div></div>
       ${S.rewards.length ? `<div class="list">${[...S.rewards].sort((a, b) => a.cost - b.cost).map(r => `<div class="row"><button class="g" data-a="reward" data-v="${e(r.id)}" style="min-height:2.6rem" aria-label="Edit ${e(r.name)}"><b>${e(r.name)}</b><span class="sub">${num(r.cost)} XP${bal < r.cost ? `, ${num(r.cost - bal)} to go` : ''}</span></button><button class="big soft small" data-a="redeem" data-v="${e(r.id)}"${bal < r.cost ? ' disabled' : ''}>Redeem</button></div>`).join('')}</div>` : '<p class="lead" style="margin:1rem .3rem">Add something worth saving up for. You decide what it costs.</p>'}
       <button class="big" style="margin-top:.9rem" data-a="reward" data-v="new">Add reward</button>
-      ${S.redeemed.length ? `<h3>Redeemed</h3><div class="list">${[...S.redeemed].reverse().slice(0, 20).map(r => `<div class="row"><span class="g">${e(r.name)}<span class="sub">${date(C.dateKey(r.at, S.settings.tz))}</span></span><span class="v">${num(r.cost)} XP</span></div>`).join('')}</div>` : ''}`;
+      ${S.redeemed.length ? `<h3>Redeemed</h3><div class="list">${[...S.redeemed].reverse().slice(0, 20).map(r => `<div class="row"><span class="g">${e(r.name)}<span class="sub">${date(C.dateKey(r.at, S.settings.tz))}</span></span><span class="v">${num(r.cost)} XP</span></div>`).join('')}</div>` : ''}
+      <h3>How you earn XP</h3><div class="list">${[['Finish a session', '10 an hour, up to 25'], ['Finish in Beast Mode', '5 extra'], ['Keep an intention', '10 each day'], ['Meet your daily goal', '10'], ['Finish all 3 quests', '10'], ['Back out of the pause screen', '5, up to 3 a day']].map(r => `<div class="row"><span class="g">${r[0]}</span><span class="v">${r[1]}</span></div>`).join('')}</div>`;
     },
   });
 }
