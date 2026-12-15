@@ -256,7 +256,7 @@ const GENRES = {
   Productivity: 'Productivity & Finance', Business: 'Productivity & Finance', Finance: 'Productivity & Finance', Shopping: 'Shopping & Food', 'Food & Drink': 'Shopping & Food', Travel: 'Travel', Navigation: 'Travel', Utilities: 'Utilities', Weather: 'Utilities', 'Developer Tools': 'Utilities',
 };
 export const categoryOf = (app, genre) => Object.keys(KNOWN).find(c => KNOWN[c].split(',').includes(app.toLowerCase())) || (own(GENRES, genre) ? GENRES[genre] : 'Other');
-export const iconOf = (s, app) => (own(s.icons, app) ? s.icons[app] : own(s.info, app) ? s.info[app].icon : '');
+export const iconOf = (s, app) => (own(s.icons, app) ? s.icons[app] : own(s.info, app) && s.info[app].icon ? '/api/icon?u=' + encodeURIComponent(s.info[app].icon) : '');
 export const catOf = (s, app) => (own(s.info, app) ? s.info[app].cat : categoryOf(app));
 // Apps that still need a lookup. Ones that weren't found get another try after a week.
 export const needInfo = (s, apps, now) => [...new Set(apps)].filter(a => !own(s.info, a) || (!s.info[a].icon && now - s.info[a].at > 7 * 864e5));

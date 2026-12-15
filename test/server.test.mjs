@@ -4,7 +4,7 @@ import http from 'node:http';
 
 process.env.PAUSE_STORE = 'memory';
 process.env.APP_KEY = 'a-long-private-key-for-tests';
-const apis = Object.fromEntries(await Promise.all(['open', 'sync', 'state', 'pause', 'login', 'icons'].map(async n => [n, (await import(`../api/${n}.js`)).default])));
+const apis = Object.fromEntries(await Promise.all(['open', 'sync', 'state', 'pause', 'login', 'icons', 'icon'].map(async n => [n, (await import(`../api/${n}.js`)).default])));
 const srv = http.createServer((q, r) => apis[new URL(q.url, 'http://x').pathname.slice(5)](q, r)).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}/api/`, key = { 'x-app-key': process.env.APP_KEY };
 const post = (p, b, h = key) => fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: typeof b === 'string' ? b : JSON.stringify(b) });
@@ -43,4 +43,7 @@ test('bad input gets a clear answer', async () => {
   assert.equal((await post('open', {})).status, 400); assert.equal((await post('state', '{oops')).status, 400); assert.equal((await post('sync', { activity: 'A 1m', date: '2020-01-01' })).status, 400);
   assert.equal((await fetch(base + 'open', { headers: key })).status, 405);
   const j = await (await post('sync', { activity: 'TikTok 41m' })).json(); assert.equal(j.apps, 1);
+});
+test('icons need a sign-in too', async () => {
+  assert.equal((await fetch(base + 'icon?u=x')).status, 401); assert.equal((await fetch(base + 'icon?u=x', { headers: key })).status, 404);
 });
