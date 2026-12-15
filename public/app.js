@@ -655,7 +655,7 @@ document.addEventListener('submit', async ev => {
   if (ev.target.id !== 'login') return;
   try { await call('/api/login', { key: $('#key').value }); boot(); } catch (err) { login(err.message); $('#key').focus(); }
 });
-function onscroll() { root.classList.toggle('scrolled', scrollY > 44); }
+function onscroll() { root.classList.toggle('scrolled', scrollY > 56); }
 addEventListener('scroll', onscroll, { passive: true });
 setInterval(() => {
   if (!S || setup || pausing) return;
