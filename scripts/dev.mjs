@@ -7,7 +7,7 @@ process.env.PAUSE_STORE ??= 'memory';
 process.env.APP_KEY ??= 'local-development-key-only';
 const root = new URL('..', import.meta.url).pathname, port = process.env.PORT || 3000;
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-const apis = Object.fromEntries(await Promise.all(['open', 'sync', 'state', 'pause', 'login'].map(async n => [n, (await import(`../api/${n}.js`)).default])));
+const apis = Object.fromEntries(await Promise.all(['open', 'sync', 'state', 'pause', 'login', 'icons'].map(async n => [n, (await import(`../api/${n}.js`)).default])));
 
 http.createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;

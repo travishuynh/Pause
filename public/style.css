@@ -43,7 +43,7 @@ main.view{position:relative;padding:calc(env(safe-area-inset-top) + 1.75rem) .94
 .teal svg{color:var(--teal)}.orange svg{color:var(--orange)}.amber svg{color:var(--amber)}
 .num{font-family:var(--round);font-weight:600;font-size:1.75rem;line-height:1.05;letter-spacing:-.01em}.num i{font:600 .94rem/1 var(--round);color:var(--grey);margin:0 .34rem 0 .14rem}.num i:last-child{margin-right:0}
 .num.xl{font-size:3.3rem}.num.xl i{font-size:1.4rem}
-.sec{display:flex;justify-content:space-between;align-items:baseline;margin:1.65rem .65rem .6rem}.sec h2{font-size:1.29rem;font-weight:700}
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:1.9rem 1.2rem .4rem}.sec h2{font-size:1rem;font-weight:600;color:var(--grey-ink)}.sec .link{font-weight:600}.sec .link,.more .link{color:light-dark(#1c63cf,#3f8dff)}
 .link{color:var(--blue-ink);min-height:2.6rem;min-width:2.6rem;display:inline-flex;align-items:center;justify-content:center}.link.red{color:var(--red-ink)}.sec .link{margin:-.6rem 0}
 .sub{color:var(--grey-ink);font-size:.82rem}.note{color:var(--grey-ink);font-size:.82rem;margin:.1rem .94rem 1rem;line-height:1.38}
 .big{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;min-height:3.1rem;border-radius:2rem;background:var(--blue-fill);color:#fff;font-weight:600;font-size:1.06rem;padding:.6rem 1rem;text-decoration:none}
@@ -56,6 +56,11 @@ main.view{position:relative;padding:calc(env(safe-area-inset-top) + 1.75rem) .94
 .row .g{flex:1}.row .v{color:var(--grey-ink);text-align:right}.row .chev{color:var(--grey)}button.row:active{background:var(--press);opacity:1}
 .pair{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 .5rem}.pair>*{min-width:auto;overflow-wrap:anywhere}.row b{font-weight:600}.row .g .sub{display:block;margin-top:.1rem}
 .tile{width:1.95rem;height:1.95rem;border-radius:.5rem;display:grid;place-items:center;flex:none;color:#fff;font:700 1rem/1 var(--round);overflow:hidden}.tile img{width:100%;height:100%;object-fit:cover}
+.tile.pic{border-radius:22.5%;background:var(--bar);position:relative}.tile.pic::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 .5px light-dark(rgb(0 0 0/.14),rgb(255 255 255/.16))}
+.tile.cat{background:light-dark(#ededf1,#2c2c2e);font:1.2rem/1 "Apple Color Emoji",sans-serif;border-radius:22.5%}
+.row.used{min-height:3rem;padding:.3rem 1.2rem .4rem;gap:.94rem;line-height:1.22}.row.used .tile{width:1.65rem;height:1.65rem}.list .row.used+.row::before{left:3.79rem;right:1.2rem}.row.used .name{display:block;overflow-wrap:anywhere}
+.used .line{display:flex;align-items:center;gap:.4rem;color:var(--grey-ink);font-size:.82rem}.used .line i{height:.3rem;min-width:.3rem;border-radius:1rem;background:light-dark(#c9c9ce,#48484c)}.used .line span{white-space:nowrap}
+.used .lim{color:light-dark(#8a8a8d,#c7c7cc)}.used .lim+.chev{margin-left:-.86rem}.row.more{padding-left:1.2rem}.row.more .link{min-height:1.6rem}
 .meter{height:.36rem;border-radius:1rem;background:var(--bar);overflow:hidden;margin-top:.42rem}.meter i{display:block;height:100%;border-radius:1rem;background:var(--indigo)}
 .meter.g i{background:var(--green)}.meter.r i{background:var(--red)}.meter.thick{height:.7rem;margin:.8rem 0 .55rem}
 .tick{width:1.5rem;height:1.5rem;border-radius:50%;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1.5px var(--grey);color:transparent}.tick.on{background:var(--green);box-shadow:none;color:light-dark(#fff,#08310d)}.tick.blue.on{background:var(--blue-fill);color:#fff}

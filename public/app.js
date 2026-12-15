@@ -39,8 +39,9 @@ const P = {
 const ic = (n, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const CH = `<span class="chev">${ic('chev', 14)}</span>`;
 const TILES = ['#3d3d42', '#8c3b2a', '#4a45b8', '#17705f', '#7d3293', '#1f5fae', '#8a5313', '#2d7038'];
-const tile = a => C.val(S.icons, a) ? `<span class="tile"><img alt="" src="${e(S.icons[a])}"></span>`
+const tile = (a, letter) => C.iconOf(S, a) && !letter && !broke.has(a) ? `<span class="tile pic"><img alt="" decoding="sync" data-app="${e(a)}" src="${e(C.iconOf(S, a))}"></span>`
   : `<span class="tile" aria-hidden="true" style="background:${TILES[[...a].reduce((n, c) => (n * 31 + c.codePointAt(0)) >>> 0, 5) % TILES.length]}">${e([...a][0]?.toUpperCase())}</span>`;
+const broke = new Set(); // icons that didn't load show a letter instead
 const meter = (v, max, cls = '') => `<div class="meter ${cls}"><i style="width:${Math.min(100, max ? v / max * 100 : 0)}%"></i></div>`;
 const pick = (attrs, opts, v, cls = '', label = '') => `<span class="pick ${cls}"><select ${attrs} aria-label="${e(label)}">${(opts.some(o => String(o[0]) === String(v)) ? opts : [[v, v], ...opts]).map(([a, b]) => `<option value="${e(a)}"${String(a) === String(v) ? ' selected' : ''}>${e(b)}</option>`).join('')}</select>${ic('ud', 15)}</span>`.replace('<svg', '<svg class="ud"');
 const mins = (list, v) => [...new Set([...list, +v])].sort((a, b) => a - b).map(m => [m, m < 60 ? `${m} min` : dur(m)]);
@@ -70,7 +71,7 @@ const TIPS = [
 
 /* ---------- state ---------- */
 
-let S, sample = !!window.PAUSE_SAMPLE, tab = 'home', mode = 'day', weekAt = 0, busy = 0, queue = Promise.resolve(), setup = null;
+let S, sample = !!window.PAUSE_SAMPLE, tab = 'home', mode = 'day', weekAt = 0, byCat = false, more = false, busy = 0, queue = Promise.resolve(), setup = null;
 let filled = false, start = { list: null, minutes: 30, beast: false }, showSession = true, pausing = false, seenDay = '';
 const root = $('#app');
 document.body.insertAdjacentHTML('beforeend', '<dialog id="sheet" aria-labelledby="sheet-t"></dialog><dialog id="alert" aria-labelledby="alert-t"></dialog><dialog id="tour" aria-labelledby="tour-t"></dialog>');
@@ -97,7 +98,7 @@ function act(a) {
 }
 async function boot() {
   if (sample) { S = C.newState(); beginSetup(); return render(); }
-  try { S = await call('/api/state'); if (!S.settings.onboarded) beginSetup(); if (!showWaiting()) render(); if (installed() && !S.settings.installed) act({ type: 'flag', name: 'installed', value: true }); }
+  try { S = await call('/api/state'); if (!S.settings.onboarded) beginSetup(); if (!showWaiting()) render(); findIcons(); if (installed() && !S.settings.installed) act({ type: 'flag', name: 'installed', value: true }); }
   catch (err) { if (err.status === 401) login(); else broken(err); }
 }
 function broken(err) {
@@ -145,9 +146,9 @@ function home() {
   <label class="beast"><div>Beast Mode<br><span class="sub">You can't end it early</span></div><input type="checkbox" class="sw" role="switch" data-c="start-beast"${start.beast ? ' checked' : ''}></label>
   <button class="big" data-a="block">Block now</button>`}</div>
   ${checklist()}
-  <div data-tour="intentions"><div class="sec"><h2>App intentions</h2><button class="link" data-a="intention" data-v="new">Add</button></div>
+  <div data-tour="intentions"><div class="sec"><h2>App Intentions</h2><button class="link" data-a="intention" data-v="new">Add</button></div>
   ${S.intentions.length ? `<div class="list ic">${intentionRows(j.items)}${off.map(i => `<button class="row" data-a="intention" data-v="${e(i.id)}">${tile(i.app)}<span class="g"><b>${e(i.app)}</b></span><span class="sub">${i.paused ? 'Paused' : 'Off today'}</span>${CH}</button>`).join('')}</div><p class="note">${updated(j.at)}</p>` : `<button class="card" style="width:100%" data-a="intention" data-v="new"><b>Set your first intention</b><p class="sub" style="margin-top:.2rem">Choose an app and how much of it you want in a day. Keeping it builds your streak.</p></button>`}</div>
-  <div class="sec"><h2>Daily quests</h2><span class="sub">${doneQ} of 3 done</span></div>
+  <div class="sec"><h2>Daily Quests</h2><span class="sub">${doneQ} of 3 done</span></div>
   <div class="list" style="--in:3.2rem">${quest('review', 'Yesterday\'s review', 'review')}${quest('tip', 'Tip of the day', 'tip')}${quest('session', 'Finish one session', 'to-block')}</div>
   <p class="note">Finish all three for 10 XP.</p>
   <button class="card head amber" data-a="rewards">${ic('gift')}<span class="t">Rewards</span><span class="x">${S.rewards.length ? plural(S.rewards.length, 'reward') : 'Add one'}</span>${CH}</button>`;
@@ -163,9 +164,43 @@ function plans() {
   ${left.length ? `<div class="sec"><h2>Suggestions</h2></div><div class="list">${left.map(p => `<div class="row"><span class="g"><b>${p.name}</b><span class="sub">${hm(p.start)} to ${hm(p.end)}, earns ${C.scheduleXp(p)} XP</span></span><button class="link" data-a="preset" data-v="${p.name}" aria-label="Add ${p.name}">Add</button></div>`).join('')}</div>` : ''}`;
 }
 
-function appList(totals) {
-  const rows = Object.entries(totals).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 30), top = rows[0]?.[1] || 1;
-  return rows.length ? `<div class="list ic">${rows.map(([a, m]) => `<div class="row">${tile(a)}<span class="g"><span class="pair"><span>${e(a)}</span><span class="v">${dur(m)}</span></span>${meter(m, top)}</span></div>`).join('')}</div>` : '';
+const CAT_ICON = { Entertainment: '🍿', Games: '🎮', Creativity: '🎨', Education: '🎓', 'Health & Fitness': '🚲', 'Information & Reading': '📖', 'Shopping & Food': '🛍️', Travel: '🏝️', Utilities: '🧮' };
+const CAT_ART = {
+  Social: '<path fill="#5fb4ee" d="M20.500 11.500a6.500 5.500 0 0 1 1.300 8.200l.7 2.300-2.800-.9a7.500 5.800 0 0 1-9-3z"/><path fill="#dc4a78" d="M10.500 2.500c5 0 9 3.300 9 7.500s-4 7.500-9 7.500c-1 0-2-.1-2.900-.4L3.300 18.600l1-3.700C2.600 13.600 1.500 11.900 1.500 10c0-4.200 4-7.500 9-7.500"/><path fill="#fff" d="M10.500 13.700C8 12 6.700 10.600 6.700 9a2 2 0 0 1 3.800-1 2 2 0 0 1 3.800 1c0 1.600-1.300 3-3.800 4.700"/>',
+  'Productivity & Finance': '<path fill="#62b8f0" d="M22.300 2.200 1.800 10.800l6 2.700z"/><path fill="#3a8fd0" d="m7.800 13.500 1 7.300 3.200-4.900z"/><path fill="#8fd0f8" d="M22.300 2.200 9.600 14.300l7 5.100z"/>',
+  Other: '<g fill="var(--grey)"><circle cx="5" cy="12" r="2.100"/><circle cx="12" cy="12" r="2.100"/><circle cx="19" cy="12" r="2.100"/></g>',
+};
+const catTile = c => `<span class="tile cat" aria-hidden="true">${CAT_ICON[c] || `<svg width="20" height="20" viewBox="0 0 24 24">${CAT_ART[c] || CAT_ART.Other}</svg>`}</span>`;
+const ranked = totals => Object.entries(totals).filter(r => r[1] > 0).sort((a, b) => b[1] - a[1]);
+const limitFor = a => S.intentions.find(i => i.app === a);
+function usedRows(rows, cats) {
+  const top = rows[0]?.[1] || 1;
+  return rows.map(([a, m]) => `<button class="row used" data-a="${cats ? 'cat' : 'app'}" data-v="${e(a)}">${cats ? catTile(a) : tile(a)}<span class="g"><span class="name">${e(a)}</span><span class="line"><i style="width:${(m / top * 69).toFixed(1)}%"></i><span>${dur(m)}</span></span></span>${!cats && limitFor(a) ? `<span class="lim" role="img" aria-label="Has a limit">${ic('glass', 17)}</span>` : ''}${CH}</button>`).join('');
+}
+function mostUsed(totals) {
+  const cats = {};
+  for (const [a, m] of Object.entries(totals)) { const c = C.catOf(S, a); cats[c] = C.val(cats, c) + m; }
+  const rows = ranked(byCat ? cats : totals), show = more ? rows : rows.slice(0, 7);
+  if (!rows.length) return '';
+  return `<div class="sec"><h2>Most Used</h2><button class="link" data-a="by-cat">${byCat ? 'Show Apps' : 'Show Categories'}</button></div><div class="list ic">${usedRows(show, byCat)}${rows.length > show.length ? '<button class="row more" data-a="more"><span class="link">Show More</span></button>' : ''}</div>`;
+}
+// The numbers behind the list on screen: today, or the week being looked at.
+const spanDays = () => mode === 'day' ? [today()] : [0, 1, 2, 3, 4, 5, 6].map(i => C.addDays(C.weekStart(today()), weekAt * 7 + i));
+const spent = (a, ks) => ks.reduce((n, k) => n + C.val(S.days[k]?.apps, a), 0);
+const spanName = () => mode === 'day' ? 'Today' : weekAt ? `${date(spanDays()[0])} to ${date(spanDays()[6])}` : 'This week';
+function appSheet(a) {
+  openSheet({
+    title: a, short: true, body() {
+      const i = limitFor(a);
+      return `<div class="list">${[[spanName(), dur(spent(a, spanDays()))], ['Category', C.catOf(S, a)], ['Limit', i ? (i.kind === 'opens' ? `${plural(i.opens, 'open')}, ${dur(i.minutes)} each` : `${dur(i.minutes)} a day`) : 'None']].map(r => `<div class="row"><span class="g">${e(r[0])}</span><span class="v">${e(r[1])}</span></div>`).join('')}</div><button class="big soft" data-a="${i ? 'intention' : 'limit-app'}" data-v="${e(i ? i.id : a)}">${i ? 'Edit limit' : 'Add limit'}</button>`;
+    },
+  });
+}
+function catSheet(c) {
+  openSheet({ title: c, body() {
+    const ks = spanDays(), all = [...new Set(ks.flatMap(k => Object.keys(S.days[k]?.apps || {})))].filter(a => C.catOf(S, a) === c);
+    return `<p class="note" style="margin-top:.4rem">${spanName()}. Pause sorts apps by their App Store category, so this can differ a little from Screen Time.</p><div class="list ic">${usedRows(ranked(Object.fromEntries(all.map(a => [a, spent(a, ks)]))))}</div>`;
+  } });
 }
 function usage() {
   const t = today(), seg = `<div class="seg" role="tablist">${[['day', 'Day'], ['week', 'Week']].map(([k, l]) => `<button role="tab" aria-selected="${mode === k}" class="${mode === k ? 'on' : ''}" data-a="mode" data-v="${k}">${l}</button>`).join('')}</div>`;
@@ -173,7 +208,7 @@ function usage() {
     const d = S.days[t], tot = C.total(d), goal = S.settings.goal, over = tot - goal, backs = Object.values(d.backs).reduce((a, b) => a + b, 0);
     return `<h1>Screen Time</h1>${seg}<div class="card"><button class="head indigo" data-a="goal">${ic('glass')}<span class="t">Today</span><span class="x">Goal ${dur(goal)}</span>${CH}</button>
     ${tot == null ? `<p class="lead">No data yet. Run your shortcut to send today's numbers.</p>` : `<div class="num xl" style="margin-top:1rem">${big(tot)}</div>${meter(tot, goal, `thick ${over > 0 ? 'r' : ''}`)}<p class="${over > 0 ? 'red' : ''}">${over > 0 ? `<b>${dur(over)} over your goal</b>` : over === 0 ? 'You\'ve reached your goal' : `${dur(-over)} left`}</p>`}</div><p class="note">${tot == null ? '' : updated(d.at)}</p>
-    ${tot == null ? '' : `<div class="sec"><h2>Most used</h2></div>${appList(d.apps)}`}
+    ${tot == null ? '' : mostUsed(d.apps)}
     <div class="card"><div class="head teal">${ic('hand')}<span class="t">Pause screen</span></div><p class="lead" style="margin-bottom:0">${backs ? `You backed out ${plural(backs, 'time')} today.` : 'You haven\'t backed out today.'}</p></div>`;
   }
   const ws = C.addDays(C.weekStart(t), weekAt * 7), ks = [0, 1, 2, 3, 4, 5, 6].map(i => C.addDays(ws, i)), v = ks.map(k => C.total(S.days[k])), past = v.filter((x, i) => x != null && ks[i] < t);
@@ -183,7 +218,7 @@ function usage() {
   return `<h1>Screen Time</h1>${seg}<div class="nav"><button data-a="week" data-v="-1" aria-label="Previous week"${C.weekStart(Object.keys(S.days).sort()[0]) >= ws ? ' disabled' : ''}>${ic('back', 20)}</button><span>${name}</span><button data-a="week" data-v="1" aria-label="Next week"${weekAt === 0 ? ' disabled' : ''}>${ic('chev', 20)}</button></div>
   <div class="card"><div class="head indigo">${ic('glass')}<span class="t">Daily average</span></div><p class="lead">${past.length ? `You averaged ${dur(avg)} a day ${weekAt ? 'that' : 'this'} week${weekAt ? '' : ', not counting today'}.` : 'Your average appears after your first full day. Past days stay empty until you load them.'}</p><div class="rule"></div>${past.length ? `<div class="num">${big(avg)}</div>` : ''}
   <div class="chart">${v.map((x, i) => `<button class="${ks[i] === t ? 'now' : ''}" data-a="day" data-v="${ks[i]}"${ks[i] > t ? ' disabled' : ''} aria-label="${date(ks[i], { weekday: 'long' })}, ${x == null ? 'no data' : dur(x)}">${x == null ? '' : `<i style="height:${x / max * 100}%"></i>`}</button>`).join('')}${past.length ? `<div class="avg" style="bottom:${avg / max * 100}%"></div>` : ''}</div><div class="axis" aria-hidden="true">${ks.map(k => `<span>${D[C.weekday(k)]}</span>`).join('')}</div></div>
-  ${Object.keys(sums).length ? `<div class="sec"><h2>Most used</h2></div>${appList(sums)}` : '<p class="note">No data for this week.</p>'}
+  ${Object.keys(sums).length ? mostUsed(sums) : '<p class="note">No data for this week.</p>'}
   <div class="card"><div class="head teal">${ic('hand')}<span class="t">Pause screen</span></div><p class="lead" style="margin-bottom:0">${back ? `You backed out ${plural(back, 'time')} ${weekAt ? 'that' : 'this'} week.` : `You didn't back out ${weekAt ? 'that' : 'this'} week.`}</p></div>`;
 }
 
@@ -228,7 +263,7 @@ const SCREENS = {
   },
   apps: u => `<h1>Which apps take too much of it?</h1><p>The first one you pick gets the pause screen. You can add it to others later.</p><div class="list ic">${[...new Set([...COMMON.slice(0, 12), ...u.apps])].map(a => `<button class="row" data-a="su-app" data-v="${e(a)}" aria-pressed="${u.apps.includes(a)}">${tile(a)}<span class="g">${e(a)}${u.apps[0] === a ? '<span class="sub">Gets the pause screen</span>' : ''}</span><span class="tick blue ${u.apps.includes(a) ? 'on' : ''}">${ic('check', 15)}</span></button>`).join('')}<div class="row"><input class="in" id="extra" placeholder="Another app" aria-label="Another app"><button class="link" data-a="su-extra">Add</button></div></div>`,
   when: u => `<h1>Block them on a schedule</h1><p>Pick when you most want them out of the way. You can fine-tune it next.</p><div class="list">${PRESETS.filter(p => p.name !== 'Dinner').map(p => `<button class="row" style="min-height:4.2rem" data-a="su-time" data-v="${p.name}" aria-pressed="${u.time === p.name}"><span class="g"><b>${{ Morning: 'In the morning', Work: 'At work', Bedtime: 'Before bed' }[p.name]}</b><span class="sub">${hm(p.start)} to ${hm(p.end)}</span></span><span class="tick blue ${u.time === p.name ? 'on' : ''}">${ic('check', 15)}</span></button>`).join('')}</div>`,
-  session: u => `<h1>Here's your session</h1><p>When it's due, Home shows a start button. Foqos does the blocking once you start.</p><div class="list"><div class="row"><span class="g"><b>${u.time}</b></span>${u.apps.slice(0, 5).map(tile).join('')}</div><div class="row"><span class="g">Starts</span><span class="pick"><input type="time" value="${u.start}" data-c="su-start" aria-label="Starts"></span></div><div class="row"><span class="g">Ends</span><span class="pick"><input type="time" value="${u.end}" data-c="su-end" aria-label="Ends"></span></div><label class="row"><span class="g">Beast Mode<span class="sub">You can't end it early</span></span><input type="checkbox" class="sw" role="switch" data-c="su-beast"${u.beast ? ' checked' : ''}></label></div><div class="card">${daysRow(u.days, 'su-day')}</div><p class="note">Finishing it earns ${C.scheduleXp(u)} XP.</p>`,
+  session: u => `<h1>Here's your session</h1><p>When it's due, Home shows a start button. Foqos does the blocking once you start.</p><div class="list"><div class="row"><span class="g"><b>${u.time}</b></span>${u.apps.slice(0, 5).map(a => tile(a)).join('')}</div><div class="row"><span class="g">Starts</span><span class="pick"><input type="time" value="${u.start}" data-c="su-start" aria-label="Starts"></span></div><div class="row"><span class="g">Ends</span><span class="pick"><input type="time" value="${u.end}" data-c="su-end" aria-label="Ends"></span></div><label class="row"><span class="g">Beast Mode<span class="sub">You can't end it early</span></span><input type="checkbox" class="sw" role="switch" data-c="su-beast"${u.beast ? ' checked' : ''}></label></div><div class="card">${daysRow(u.days, 'su-day')}</div><p class="note">Finishing it earns ${C.scheduleXp(u)} XP.</p>`,
   intention: u => `<h1>Set your first intention</h1><p>Keeping it is what builds your streak.</p><div class="card say">I'll open ${e(u.apps[0])} no more than ${pick('data-c="su-opens"', Array.from({ length: 50 }, (_, i) => [i + 1, i + 1]), u.opens, 'tok', 'Opens a day')} times a day for ${pick('data-c="su-min"', mins([1, 2, 3, 5, 10, 15, 20, 30, 45, 60], u.minutes), u.minutes, 'tok', 'Minutes each time')} each time.</div><p class="note">That's up to ${dur(u.opens * u.minutes)} of ${e(u.apps[0])} a day.</p><div class="card">${daysRow(u.idays, 'su-iday')}</div><div class="list"><div class="row"><input class="in" data-c="su-reason" value="${e(u.reason)}" maxlength="120" placeholder="I want to finish my book this week" aria-label="Your reminder"></div></div><p class="note">Write a reminder to yourself. It shows every time you open ${e(u.apps[0])}. You can leave it empty.</p>`,
   limits: u => `<h1>And the others?</h1><p>These get a daily limit without a pause screen.</p><div class="list ic">${u.apps.slice(1).map(a => `<div class="row">${tile(a)}<span class="g">${e(a)}</span>${pick(`data-c="su-limit" data-v="${e(a)}"`, mins(DAILY, u.limits[a] || 45), u.limits[a] || 45, 'tok', `${a} a day`)}</div>`).join('')}</div>`,
   try: u => `<h1>Try it once</h1><p>This is a pretend Home Screen. Tap ${e(u.apps[0])} like you normally would.</p><div class="springboard">${['Maps', 'Photos', 'Notes', 'Mail', 'Clock', u.apps[0], 'Music', 'Weather'].map((a, i) => i === 5 ? `<button data-a="su-try">${tile(a)}<span>${e(a)}</span></button>` : `<div aria-hidden="true">${tile(a)}<span>${a}</span></div>`).join('')}</div>`,
@@ -319,7 +354,7 @@ const todo = () => [
 function checklist() {
   const items = todo(), n = items.filter(x => x[2]).length;
   if (S.settings.checklistHidden || n === items.length) return '';
-  return `<div class="sec"><h2>Finish setting up</h2><button class="link" data-a="hide-todo">Hide</button></div><div class="list" style="--in:3.2rem">${items.map(x => `<button class="row" data-a="${x[3]}"><span class="tick ${x[2] ? 'on' : ''}">${ic('check', 15)}</span><span class="g">${x[0]}<span class="sub">${x[1]}</span></span>${x[2] ? '<span class="sub">Done</span>' : ''}${CH}</button>`).join('')}</div>`;
+  return `<div class="sec"><h2>Finish Setting Up</h2><button class="link" data-a="hide-todo">Hide</button></div><div class="list" style="--in:3.2rem">${items.map(x => `<button class="row" data-a="${x[3]}"><span class="tick ${x[2] ? 'on' : ''}">${ic('check', 15)}</span><span class="g">${x[0]}<span class="sub">${x[1]}</span></span>${x[2] ? '<span class="sub">Done</span>' : ''}${CH}</button>`).join('')}</div>`;
 }
 const guideHome = () => openSheet({ title: 'Add to Home Screen', body: () => `<div class="card">${steps(['Open Pause in Safari.', 'Tap Share, then Add to Home Screen.', 'Open it from your Home Screen and enter your private key once more.'])}</div><p class="note">This ticks itself off the first time you open Pause from your Home Screen.</p>` });
 const guideFoqos = () => openSheet({ title: 'Link Foqos', body: () => `<div class="card">${steps(['Get Foqos from the App Store. It\'s free.', 'Let it use Screen Time when it asks.', `Make a profile that blocks ${e(S.lists[0].apps.slice(0, 3).join(', ') || 'the apps you picked')}.`, 'Copy that profile\'s link, then paste it into your block list here.'])}</div><button class="big" style="margin-top:.9rem" data-a="list" data-v="${e(S.lists[0].id)}">Open ${e(S.lists[0].name)}</button>` });
@@ -395,9 +430,9 @@ sheet.addEventListener('pointerup', drop); sheet.addEventListener('pointercancel
 const field = (label, f, v, extra = '') => `<div class="row"><label for="f-${f}">${label}</label><input class="in" id="f-${f}" data-f="${f}" value="${e(v)}" ${extra}></div>`;
 const appPick = v => `<span class="pick tok"><select data-c="d-app" aria-label="App">${v && !known().includes(v) ? `<option selected>${e(v)}</option>` : ''}${known().map(a => `<option${a === v ? ' selected' : ''}>${e(a)}</option>`).join('')}<option value="+">Another app</option></select>${ic('ud', 15)}</span>`.replace('<svg', '<svg class="ud"');
 
-function editIntention(id) {
+function editIntention(id, app) {
   const old = S.intentions.find(i => i.id === id), taken = S.intentions.map(i => i.app);
-  const d = old ? { ...structuredClone(old), ...(old.next?.set || {}) } : { id: uid(), app: known().find(a => !taken.includes(a)) || '', kind: 'opens', opens: 10, minutes: 10, days: [0, 1, 2, 3, 4, 5, 6], paused: false, link: '' };
+  const d = old ? { ...structuredClone(old), ...(old.next?.set || {}) } : { id: uid(), app: app || known().find(a => !taken.includes(a)) || '', kind: 'opens', opens: 10, minutes: 10, days: [0, 1, 2, 3, 4, 5, 6], paused: false, link: '' };
   if (!old) d.link = LINKS[d.app] || '';
   openSheet({
     title: old ? 'Edit intention' : 'New intention', draft: d,
@@ -533,7 +568,7 @@ function lastSync() {
   });
 }
 const keyHelp = () => openSheet({ title: 'Private key', body: () => `<div class="card" style="line-height:1.45"><p>Your key is the APP_KEY value in your Vercel project, under Settings, then Environment Variables. The app never shows it.</p></div><div class="card" style="line-height:1.45"><p>Safari and the Home Screen app keep separate logins. Sign in to both, because the pause screen opens in Safari.</p></div><div class="card" style="line-height:1.45"><p>To change it, set a new APP_KEY in Vercel and redeploy. Every browser is signed out, and your shortcuts need the new value too.</p></div>` });
-const icons = () => openSheet({ title: 'App icons', body: () => `<p class="note" style="margin-top:.4rem">Use your own picture instead of a letter. A screenshot of the icon works.</p><div class="list ic">${[...new Set([...S.intentions.map(i => i.app), ...Object.keys(S.days[today()].apps || {}), ...Object.keys(S.icons)])].map(a => `<div class="row">${tile(a)}<span class="g">${e(a)}</span>${C.val(S.icons, a) ? `<button class="link red" data-a="icon-off" data-v="${e(a)}">Remove</button>` : `<label class="link" style="cursor:pointer">Choose<input type="file" accept="image/*" data-c="icon" data-v="${e(a)}" style="position:absolute;opacity:0;width:1px;height:1px"></label>`}</div>`).join('')}</div>` });
+const icons = () => openSheet({ title: 'App icons', body: () => `<p class="note" style="margin-top:.4rem">Icons come from the App Store. If one is missing or wrong, use your own picture.</p><div class="list ic">${[...new Set([...S.intentions.map(i => i.app), ...Object.keys(S.days[today()].apps || {}), ...Object.keys(S.icons)])].map(a => `<div class="row">${tile(a)}<span class="g">${e(a)}</span>${C.val(S.icons, a) ? `<button class="link red" data-a="icon-off" data-v="${e(a)}">Remove</button>` : `<label class="link" style="cursor:pointer">Choose<input type="file" accept="image/*" data-c="icon" data-v="${e(a)}" style="position:absolute;opacity:0;width:1px;height:1px"></label>`}</div>`).join('')}</div>` });
 async function setIcon(app, file) {
   try {
     const url = URL.createObjectURL(file), img = new Image();
@@ -595,11 +630,22 @@ function showWaiting() {
   closePause = () => { stop(); m.remove(); root.inert = false; pausing = false; closePause = null; };
   return true;
 }
+// Gets real icons for the apps on screen that don't have one yet.
+let looking = false;
+async function findIcons() {
+  if (sample || setup || looking || !S) return;
+  const used = Object.entries(S.days[today()]?.apps || {}).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const week = Object.values(S.days).slice(-7).flatMap(d => Object.keys(d.apps || {}));
+  const names = C.needInfo(S, [...S.intentions.map(i => i.app), ...used, ...week], now()).slice(0, 12);
+  if (!names.length) return;
+  looking = true;
+  try { const found = await call('/api/icons', { names }); C.setInfo(S, found, now()); render(true); looking = false; if (Object.keys(found).length === names.length) findIcons(); } catch { /* letters stay until the next visit */ } finally { looking = false; }
+}
 let refreshing = false;
 async function refresh() {
   if (sample || busy || refreshing) return render();
   refreshing = true;
-  try { const s = await call('/api/state'); if (!busy) { S = s; if (!showWaiting()) { closePause?.(); render(true); } } }
+  try { const s = await call('/api/state'); if (!busy) { S = s; if (!showWaiting()) { closePause?.(); render(true); findIcons(); } } }
   catch (err) { if (err.status === 401) { closePause?.(); login(); } }
   finally { refreshing = false; }
 }
@@ -608,7 +654,7 @@ async function refresh() {
 
 const toggle = (arr, v) => { const i = arr.indexOf(v); if (i < 0) arr.push(v); else arr.splice(i, 1); return arr; };
 const A = {
-  tab(v) { tab = v; if (v === 'usage') weekAt = 0; render(); scrollTo(0, 0); }, mode(v) { mode = v; weekAt = 0; render(); }, week(v) { weekAt = Math.min(0, weekAt + +v); render(); },
+  tab(v) { tab = v; if (v === 'usage') weekAt = 0; render(); scrollTo(0, 0); }, mode(v) { mode = v; weekAt = 0; more = false; render(); }, 'by-cat'() { byCat = !byCat; more = false; render(); }, more() { more = true; render(); }, app: appSheet, cat: catSheet, 'limit-app': a => editIntention(null, a), week(v) { weekAt = Math.min(0, weekAt + +v); render(); },
   day: v => daySheet(v), close: closeSheet, save: () => sheets.at(-1)?.save?.(), settings, rewards, reward: editReward, tip, partner, shortcuts, automation, sync: lastSync, 'key-help': keyHelp, icons, 'try-pause': tryPause, goal: settings,
   review() { daySheet(C.addDays(today(), -1), 'Yesterday\'s review'); if (!S.days[today()].q.review) act({ type: 'quest', quest: 'review' }); },
   'to-block'() { $('.block').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); $('.block .big').focus({ preventScroll: true }); },
@@ -657,6 +703,7 @@ document.addEventListener('submit', async ev => {
 });
 function onscroll() { root.classList.toggle('scrolled', scrollY > 56); }
 addEventListener('scroll', onscroll, { passive: true });
+document.addEventListener('error', ev => { const a = ev.target.dataset?.app; if (a) { broke.add(a); ev.target.parentNode.outerHTML = tile(a, true); } }, true);
 setInterval(() => {
   if (!S || setup || pausing) return;
   if ((S.active && now() >= S.active.end) || today() !== seenDay) return render();

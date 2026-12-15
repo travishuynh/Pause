@@ -93,7 +93,7 @@ export function newState(now = Date.now(), tz = DEFAULT_TZ) {
     partner: { name: '', phone: '' },
     lists: [{ id: 'social', name: 'Social apps', apps: ['TikTok', 'YouTube', 'Instagram'], url: '' }],
     intentions: [], schedules: [], rewards: [], redeemed: [],
-    active: null, finished: null, days: {}, passes: {}, pending: {}, icons: {},
+    active: null, finished: null, days: {}, passes: {}, pending: {}, icons: {}, info: {},
     sync: { raw: '', at: 0, unread: [], date: null, count: 0 },
   };
 }
@@ -237,6 +237,34 @@ export function xpBalance(s, now) {
 }
 export const weekXp = (s, ws, now) => [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a + dayXp(s, addDays(ws, i), now), 0);
 
+/* ---------- icons and categories ---------- */
+
+// The same groups Screen Time uses. Apple doesn't share which app goes where, so the
+// App Store genre decides, and the first list covers apps where the two differ.
+export const CATEGORIES = ['Social', 'Entertainment', 'Games', 'Creativity', 'Education', 'Health & Fitness', 'Information & Reading', 'Productivity & Finance', 'Shopping & Food', 'Travel', 'Utilities', 'Other'];
+const KNOWN = {
+  Social: 'tiktok,instagram,snapchat,facebook,threads,x,discord,messages,whatsapp,messenger,telegram,signal,pinterest,bereal,linkedin,phone,facetime,wechat,bluesky',
+  Entertainment: 'youtube,netflix,twitch,spotify,music,podcasts,tv,disney+,prime video,crave,youtube music,photo booth',
+  Creativity: 'photos,camera,capcut',
+  'Information & Reading': 'reddit,books,news,substack,medium,wikipedia',
+  'Productivity & Finance': 'safari,mail,notes,calendar,reminders,files,gmail,claude,chatgpt,notion,chrome,shortcuts',
+  Travel: 'maps,google maps,uber,transit', Utilities: 'clock,calculator,weather,find my', 'Health & Fitness': 'health,fitness', Other: 'settings,app store,pause',
+};
+const GENRES = {
+  'Social Networking': 'Social', Entertainment: 'Entertainment', Music: 'Entertainment', Sports: 'Entertainment', Games: 'Games', 'Photo & Video': 'Creativity', 'Graphics & Design': 'Creativity', Education: 'Education', Kids: 'Education',
+  'Health & Fitness': 'Health & Fitness', Medical: 'Health & Fitness', News: 'Information & Reading', Books: 'Information & Reading', Reference: 'Information & Reading', 'Magazines & Newspapers': 'Information & Reading',
+  Productivity: 'Productivity & Finance', Business: 'Productivity & Finance', Finance: 'Productivity & Finance', Shopping: 'Shopping & Food', 'Food & Drink': 'Shopping & Food', Travel: 'Travel', Navigation: 'Travel', Utilities: 'Utilities', Weather: 'Utilities', 'Developer Tools': 'Utilities',
+};
+export const categoryOf = (app, genre) => Object.keys(KNOWN).find(c => KNOWN[c].split(',').includes(app.toLowerCase())) || (own(GENRES, genre) ? GENRES[genre] : 'Other');
+export const iconOf = (s, app) => (own(s.icons, app) ? s.icons[app] : own(s.info, app) ? s.info[app].icon : '');
+export const catOf = (s, app) => (own(s.info, app) ? s.info[app].cat : categoryOf(app));
+// Apps that still need a lookup. Ones that weren't found get another try after a week.
+export const needInfo = (s, apps, now) => [...new Set(apps)].filter(a => !own(s.info, a) || (!s.info[a].icon && now - s.info[a].at > 7 * 864e5));
+export function setInfo(s, found, now) {
+  s.info ??= {};
+  for (const [name, x] of Object.entries(found)) if (appName(name) && (own(s.info, name) || Object.keys(s.info).length < 200)) s.info[name] = { icon: x.icon, cat: CATEGORIES.includes(x.cat) ? x.cat : 'Other', at: now };
+}
+
 /* ---------- pause screen ---------- */
 
 const pausing = (s, app, now) => s.intentions.find(i => same(i.app, app) && i.kind === 'opens' && !i.paused && i.days.includes(weekday(todayOf(s, now))));
@@ -258,7 +286,7 @@ export function pauseInfo(s, app, now) {
   const d = s.days[todayOf(s, now)], list = s.active && s.lists.find(l => l.id === s.active.listId);
   return {
     app: i.app, used: val(d.opens, i.app), limit: i.opens, each: i.minutes, minutes: d.apps ? val(d.apps, i.app) : null, max: cap(i),
-    at: d.at, wait: s.settings.wait, link: i.link || '', reason: i.reason || '', streak: streak(s, now), broken: judge(s, todayOf(s, now), now).broken, icon: own(s.icons, i.app) ? s.icons[i.app] : '',
+    at: d.at, wait: s.settings.wait, link: i.link || '', reason: i.reason || '', streak: streak(s, now), broken: judge(s, todayOf(s, now), now).broken, icon: iconOf(s, i.app),
     session: list?.apps.some(a => same(a, i.app)) ? { end: s.active.end, beast: s.active.beast } : null,
   };
 }

@@ -46,5 +46,6 @@ If the reply is `PAUSE`, open Pause from your Home Screen with the Open App acti
 - `npm run dev` runs it at http://localhost:3000 with throwaway data.
 - `public/core.js` holds every rule: limits, streaks, XP and reading the Screen Time text.
 - `public/pause.html`, `pause.js` and `pause.css` are the pause screen.
+- `lib/store.js` finds app icons and categories through Apple's App Store search. No icons are stored in this repository.
 
 After 90 days, a day keeps its total and the apps that had intentions. Other apps' minutes for that day are dropped so the app stays fast.

@@ -4,7 +4,7 @@ import http from 'node:http';
 
 process.env.PAUSE_STORE = 'memory';
 process.env.APP_KEY = 'a-long-private-key-for-tests';
-const apis = Object.fromEntries(await Promise.all(['open', 'sync', 'state', 'pause', 'login'].map(async n => [n, (await import(`../api/${n}.js`)).default])));
+const apis = Object.fromEntries(await Promise.all(['open', 'sync', 'state', 'pause', 'login', 'icons'].map(async n => [n, (await import(`../api/${n}.js`)).default])));
 const srv = http.createServer((q, r) => apis[new URL(q.url, 'http://x').pathname.slice(5)](q, r)).listen(0);
 const base = `http://127.0.0.1:${srv.address().port}/api/`, key = { 'x-app-key': process.env.APP_KEY };
 const post = (p, b, h = key) => fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: typeof b === 'string' ? b : JSON.stringify(b) });

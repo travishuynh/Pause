@@ -140,3 +140,13 @@ test('pause screen gets the reminder and streak, and a reminder change is instan
   assert.equal(p.reason, 'Sleep'); assert.equal(p.limit, 2);
   c.sync(s, 'TikTok 25m', null, n); assert.equal(c.pauseInfo(s, 'TikTok', n).broken, true);
 });
+
+test('icons and categories', () => {
+  const s = start('2026-12-15'), n = T('2026-12-15', '10:00');
+  assert.equal(c.catOf(s, 'TikTok'), 'Social'); assert.equal(c.catOf(s, 'Something new'), 'Other'); assert.equal(c.categoryOf('Something new', 'Finance'), 'Productivity & Finance');
+  delete s.info; // data saved before icons existed
+  assert.deepEqual(c.needInfo(s, ['TikTok', 'TikTok', 'Maps'], n), ['TikTok', 'Maps']); assert.equal(c.iconOf(s, 'TikTok'), '');
+  c.setInfo(s, { TikTok: { icon: 'https://is1-ssl.mzstatic.com/a.jpg', cat: 'Social' }, Maps: { icon: '', cat: 'nope' } }, n);
+  assert.equal(c.catOf(s, 'Maps'), 'Other'); assert.deepEqual(c.needInfo(s, ['TikTok', 'Maps'], n), []); assert.deepEqual(c.needInfo(s, ['TikTok', 'Maps'], n + 8 * 864e5), ['Maps']);
+  s.icons.TikTok = 'data:image/png;base64,AA=='; assert.match(c.iconOf(s, 'TikTok'), /^data:/, 'your own picture wins');
+});
