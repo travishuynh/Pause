@@ -1,0 +1,21 @@
+.pause{--pb:#fff;--pt:#000;--p2:#6e6e73;--pi:#5f55ec;--pf:#c8400f;--pd:#e5e5e9;--pr:#c9302b;--pu:#2f78e8;--ps:#d5e8fc;--psi:#1c63cf;
+  position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:space-between;background:var(--pb);color:var(--pt);overflow-y:auto;
+  padding:calc(env(safe-area-inset-top) + 5.4rem) 1.65rem calc(env(safe-area-inset-bottom) + 1.4rem);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif}
+.p-top{max-width:24rem}
+.p-tile{display:grid;place-items:center;width:3.6rem;height:3.6rem;border-radius:.94rem;background:var(--pt);color:var(--pb);font:700 1.75rem/1 ui-rounded,-apple-system,system-ui,sans-serif;margin-bottom:1.5rem;overflow:hidden}
+.p-tile img{width:100%;height:100%;object-fit:cover}
+.pause h1{font-size:2.35rem;line-height:1.1;font-weight:700;letter-spacing:-.015em;margin:0 0 .7rem;outline:0;text-wrap:balance}
+.pause p{font-size:1.29rem;line-height:1.35;color:var(--p2);margin:0}
+#p-r{margin-top:1.9rem;color:var(--pt);font-weight:600;overflow-wrap:anywhere}#p-k{display:flex;align-items:center;gap:.4rem;margin-top:1rem;font-size:1.06rem;font-weight:600;color:var(--pf)}#p-r:empty,#p-k:empty,#p-n:empty{display:none}
+#p-n{margin-top:1rem;font-size:1rem;color:var(--pt)}#p-n.over{color:var(--pr);font-weight:600}
+.p-dots{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.9rem}
+.p-dots i{width:1.3rem;height:1.3rem;border-radius:50%;background:var(--pd)}.p-dots .on{background:var(--pi)}.p-dots .now{background:none;box-shadow:inset 0 0 0 .2rem var(--pi)}
+.p-btns{display:grid;gap:.5rem;margin-top:2rem}
+.p-btns button{min-height:3.4rem;border:0;border-radius:2rem;text-align:center;font-family:inherit;font-size:1.06rem;font-weight:600;cursor:pointer;background:none;color:var(--psi);padding:.6rem 1rem;-webkit-tap-highlight-color:transparent}
+.p-btns .p-main{background:var(--pu);color:#fff;min-height:3.8rem;font-size:1.18rem}
+.p-btns .soft{background:var(--ps);color:var(--psi)}
+.p-btns button:active{opacity:.6}.p-btns button:disabled{color:var(--p2);cursor:default;opacity:1}
+.p-btns button:focus-visible{outline:3px solid var(--pu);outline-offset:3px}
+@media(prefers-color-scheme:dark){.pause{--pb:#000;--pt:#fff;--p2:#a1a1a8;--pi:#7d75ff;--pf:#ff7d51;--pd:#2c2c2e;--pr:#ff6961;--ps:#12304f;--psi:#6cb0ff}}
+:root[data-theme=dark] .pause{--pb:#000;--pt:#fff;--p2:#a1a1a8;--pi:#7d75ff;--pf:#ff7d51;--pd:#2c2c2e;--pr:#ff6961;--ps:#12304f;--psi:#6cb0ff}
+:root[data-theme=light] .pause{--pb:#fff;--pt:#000;--p2:#6e6e73;--pi:#5f55ec;--pf:#c8400f;--pd:#e5e5e9;--pr:#c9302b;--ps:#d5e8fc;--psi:#1c63cf}

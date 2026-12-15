@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pause</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<link rel="modulepreload" href="/pause.js">
+<link rel="stylesheet" href="/pause.css">
+<style>html{font-size:17px}@supports(font:-apple-system-body){html{font:-apple-system-body}}body{margin:0}*{box-sizing:border-box}</style>
+</head>
+<body>
+<main id="pause"></main>
+<script type="module">
+import { mountPause } from '/pause.js';
+const app = (new URLSearchParams(location.search).get('app') || 'TikTok').slice(0, 60);
+const call = async (url, opt) => {
+  const r = await fetch(url, { credentials: 'same-origin', ...opt });
+  if (!r.ok) throw Object.assign(new Error('failed'), { status: r.status });
+  return r.json();
+};
+mountPause(document.getElementById('pause'), {
+  app,
+  load: () => call('/api/pause?app=' + encodeURIComponent(app)),
+  choose: choice => call('/api/pause', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', 'x-pause': '1' }, body: JSON.stringify({ app, choice }) }),
+  leave: () => { location.href = '/'; },
+});
+</script>
+</body>
+</html>
