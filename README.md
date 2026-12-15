@@ -27,7 +27,7 @@ Do this from a computer. It takes about 10 minutes.
 2. Tap Share, then Add to Home Screen.
 3. Open it from the Home Screen and sign in again.
 
-Safari and the Home Screen app keep separate logins. You need both, because the pause screen opens in Safari.
+Safari and the Home Screen app keep separate logins. You only need Safari's if you open the pause screen there.
 
 ## For Shortcuts (step 3)
 
@@ -35,10 +35,10 @@ Both requests are POST, with a JSON body and a header named `x-app-key` that hol
 
 | When | Address | Body | Reply |
 |---|---|---|---|
-| An app opens | `/api/open` | `app`: TikTok, `activity`: the Screen Time text | `PAUSE` or `GO` |
+| An app opens | `/api/open` | `app`: TikTok | `PAUSE` or `GO` |
 | Every night, or for a past day | `/api/sync` | `activity`: the text, `date`: optional, `2026-12-14` | How many apps were read |
 
-If the reply is `PAUSE`, use the Open App action to open Pause from your Home Screen. It shows the pause screen by itself. To use a browser instead, open `/pause?app=TikTok`.
+If the reply is `PAUSE`, open Pause from your Home Screen with the Open App action, or with Open URLs and `webapp://your-address/`. It shows the pause screen by itself. Run the nightly shortcut after that, so reading Screen Time doesn't hold up the pause screen. To use a browser instead, open `/pause?app=TikTok`.
 
 ## Work on it
 

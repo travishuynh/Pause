@@ -43,7 +43,7 @@ export function mountPause(root, { app, load, choose, leave, follow = true, prac
     const s = info.session;
     $('p-n').textContent = s ? `You're in a session until ${clock(s.end)}.` : out || long ? `${long ? `That's over your ${info.max} minutes. ` : info.broken ? '' : 'Continuing breaks today\'s intention. '}${info.broken || long ? 'Today won\'t count toward your streak.' : days ? `It also ends your ${days} day streak.` : 'Today won\'t count toward your streak.'}` : '';
     $('p-n').className = out || long ? 'over' : '';
-    if (s?.beast) { $('p-go').remove(); stop(); } else tick();
+    if (s?.beast) { $('p-go')?.remove(); stop(); } else tick();
   }
   function fail(err) {
     $('p-s').textContent = err?.status === 401 ? 'Sign in once in this browser to see your numbers here.' : 'Your numbers didn\'t load. Check your connection and try again.';
@@ -72,6 +72,8 @@ export function mountPause(root, { app, load, choose, leave, follow = true, prac
     if (info.link && follow) location.href = info.link;
   };
   timer = setInterval(tick, 200);
-  Promise.resolve(load()).then(i => { info = i; show(); }).catch(fail);
+  // Shortcuts opens this screen first and sends fresh Screen Time numbers just after.
+  const again = ms => setTimeout(() => { if (!busy && root.isConnected) Promise.resolve(load(true)).then(i => { if (!busy && root.isConnected && !i.none) { info = i; show(); } }).catch(() => {}); }, ms);
+  Promise.resolve(load()).then(i => { info = i; show(); if (!practice && !i.none) [1500, 4000].forEach(again); }).catch(fail);
   return stop;
 }

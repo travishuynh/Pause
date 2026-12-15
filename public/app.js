@@ -530,7 +530,7 @@ const steps = a => `<ol class="steps">${a.map(s => `<li><span>${s}</span></li>`)
 function shortcuts() {
   openSheet({
     title: 'Shortcuts setup', body: () => `<p class="note" style="margin-top:.4rem">Your shortcuts need these details.</p><div class="list">${[['When an app opens', `${site()}/api/open`], ['Every night', `${site()}/api/sync`], ['Pause screen in a browser', `${site()}/pause?app=TikTok`], ['Header name', 'x-app-key'], ['Header value', 'Your APP_KEY from Vercel']].map(r => `<div class="row"><span class="g">${r[0]}<span class="sub code">${e(r[1])}</span></span></div>`).join('')}</div>
-    <h3>What to send</h3><div class="card">${steps(['Method POST, request body JSON.', 'A text field named <b>app</b> with the app\'s name. The nightly one doesn\'t need it.', 'A text field named <b>activity</b> with the result of Get App &amp; Website Activity for today.', 'If the reply from /api/open is PAUSE, use Open App to open Pause from your Home Screen. If it\'s GO, do nothing.'])}</div>
+    <h3>What to send</h3><div class="card">${steps(['Method POST, request body JSON.', 'A text field named <b>app</b> with the app\'s name. The nightly one doesn\'t need it.', 'The nightly one also needs a text field named <b>activity</b> with the result of Get App &amp; Website Activity for today.', 'If the reply from /api/open is PAUSE, open Pause from your Home Screen. If it\'s GO, do nothing.', 'Last, after End If, run your nightly shortcut. Pause appears sooner when the numbers are sent after it opens.'])}</div>
     <h3>Apps that need an automation</h3><div class="list ic">${S.intentions.filter(i => i.kind === 'opens').map(i => `<button class="row" data-a="automation" data-v="${e(i.app)}">${tile(i.app)}<span class="g">${e(i.app)}</span>${CH}</button>`).join('') || '<div class="row"><span class="sub">None yet. Apps with an opens limit appear here.</span></div>'}</div>`,
   });
 }
@@ -604,7 +604,7 @@ function showWaiting() {
   closeAll(); if (alertBox.open) alertBox.close(); if ($('#tour').open) $('#tour').close();
   const info = C.pauseInfo(S, app, now()), m = Object.assign(document.createElement('main'), { id: 'pause' });
   document.body.append(m); root.inert = true; pausing = true;
-  const stop = mountPause(m, { app, load: async () => info, choose: choice => call('/api/pause', { app, choice }), leave: () => { closePause(); refresh(); } });
+  const stop = mountPause(m, { app, load: async fresh => (fresh ? call('/api/pause?app=' + encodeURIComponent(app)) : info), choose: choice => call('/api/pause', { app, choice }), leave: () => { closePause(); refresh(); } });
   closePause = () => { stop(); m.remove(); root.inert = false; pausing = false; closePause = null; };
   return true;
 }
