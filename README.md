@@ -38,7 +38,7 @@ Both requests are POST, with a JSON body and a header named `x-app-key` that hol
 | An app opens | `/api/open` | `app`: TikTok, `activity`: the Screen Time text | `PAUSE` or `GO` |
 | Every night, or for a past day | `/api/sync` | `activity`: the text, `date`: optional, `2026-12-14` | How many apps were read |
 
-If the reply is `PAUSE`, open `/pause?app=TikTok`.
+If the reply is `PAUSE`, use the Open App action to open Pause from your Home Screen. It shows the pause screen by itself. To use a browser instead, open `/pause?app=TikTok`.
 
 ## Work on it
 

@@ -98,7 +98,7 @@ function act(a) {
 }
 async function boot() {
   if (sample) { S = C.newState(); beginSetup(); return render(); }
-  try { S = await call('/api/state'); if (!S.settings.onboarded) beginSetup(); render(); if (installed() && !S.settings.installed) act({ type: 'flag', name: 'installed', value: true }); }
+  try { S = await call('/api/state'); if (!S.settings.onboarded) beginSetup(); if (!showWaiting()) render(); if (installed() && !S.settings.installed) act({ type: 'flag', name: 'installed', value: true }); }
   catch (err) { if (err.status === 401) login(); else broken(err); }
 }
 function broken(err) {
@@ -529,8 +529,8 @@ const site = () => (sample ? 'https://your-app.vercel.app' : location.origin);
 const steps = a => `<ol class="steps">${a.map(s => `<li><span>${s}</span></li>`).join('')}</ol>`;
 function shortcuts() {
   openSheet({
-    title: 'Shortcuts setup', body: () => `<p class="note" style="margin-top:.4rem">Your shortcuts need these details.</p><div class="list">${[['When an app opens', `${site()}/api/open`], ['Every night', `${site()}/api/sync`], ['Pause screen', `${site()}/pause?app=TikTok`], ['Header name', 'x-app-key'], ['Header value', 'Your APP_KEY from Vercel']].map(r => `<div class="row"><span class="g">${r[0]}<span class="sub code">${e(r[1])}</span></span></div>`).join('')}</div>
-    <h3>What to send</h3><div class="card">${steps(['Method POST, request body JSON.', 'A text field named <b>app</b> with the app\'s name. The nightly one doesn\'t need it.', 'A text field named <b>activity</b> with the result of Get App &amp; Website Activity for today.', 'If the reply from /api/open is PAUSE, open the pause screen address. If it\'s GO, do nothing.'])}</div>
+    title: 'Shortcuts setup', body: () => `<p class="note" style="margin-top:.4rem">Your shortcuts need these details.</p><div class="list">${[['When an app opens', `${site()}/api/open`], ['Every night', `${site()}/api/sync`], ['Pause screen in a browser', `${site()}/pause?app=TikTok`], ['Header name', 'x-app-key'], ['Header value', 'Your APP_KEY from Vercel']].map(r => `<div class="row"><span class="g">${r[0]}<span class="sub code">${e(r[1])}</span></span></div>`).join('')}</div>
+    <h3>What to send</h3><div class="card">${steps(['Method POST, request body JSON.', 'A text field named <b>app</b> with the app\'s name. The nightly one doesn\'t need it.', 'A text field named <b>activity</b> with the result of Get App &amp; Website Activity for today.', 'If the reply from /api/open is PAUSE, use Open App to open Pause from your Home Screen. If it\'s GO, do nothing.'])}</div>
     <h3>Apps that need an automation</h3><div class="list ic">${S.intentions.filter(i => i.kind === 'opens').map(i => `<button class="row" data-a="automation" data-v="${e(i.app)}">${tile(i.app)}<span class="g">${e(i.app)}</span>${CH}</button>`).join('') || '<div class="row"><span class="sub">None yet. Apps with an opens limit appear here.</span></div>'}</div>`,
   });
 }
@@ -588,6 +588,33 @@ function tryPause() {
   document.body.append(m); root.inert = true;
   mountPause(m, { app: i.app, follow: false, load: async () => C.pauseInfo(S, i.app, now()), choose: async c => { C.apply(S, { type: c, app: i.app }, now()); }, leave() { m.remove(); root.inert = false; pausing = false; render(); } });
   m.querySelector('#p-no').focus({ preventScroll: true });
+}
+
+// Shortcuts can open this app but not a page inside it. So when an app was opened
+// in the last minute and is waiting for an answer, show the pause screen here.
+let closePause = null;
+function waitingApp() {
+  const [app, at] = Object.entries(S.pending).sort((a, b) => b[1] - a[1])[0] || [];
+  return app && Math.abs(now() - at) < 6e4 && S.intentions.some(i => i.app === app) ? app : null;
+}
+function showWaiting() {
+  const app = !sample && !setup && waitingApp();
+  if (!app) return false;
+  closePause?.();
+  closeAll(); if (alertBox.open) alertBox.close(); if ($('#tour').open) $('#tour').close();
+  const info = C.pauseInfo(S, app, now()), m = Object.assign(document.createElement('main'), { id: 'pause' });
+  document.body.append(m); root.inert = true; pausing = true;
+  const stop = mountPause(m, { app, load: async () => info, choose: choice => call('/api/pause', { app, choice }), leave: () => { closePause(); refresh(); } });
+  closePause = () => { stop(); m.remove(); root.inert = false; pausing = false; closePause = null; };
+  return true;
+}
+let refreshing = false;
+async function refresh() {
+  if (sample || busy || refreshing) return render();
+  refreshing = true;
+  try { const s = await call('/api/state'); if (!busy) { S = s; if (!showWaiting()) { closePause?.(); render(true); } } }
+  catch (err) { if (err.status === 401) { closePause?.(); login(); } }
+  finally { refreshing = false; }
 }
 
 /* ---------- events ---------- */
@@ -650,9 +677,7 @@ setInterval(() => {
   const b = $('[data-live=blocked]');
   if (b && S.active) b.innerHTML = big(C.blockedOn(S, today(), now()) / 6e4);
 }, 1000);
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || !S || setup || pausing) return;
-  if (sample || busy) return render();
-  try { const s = await call('/api/state'); if (!busy) { S = s; render(true); } } catch (err) { if (err.status === 401) login(); }
-});
+const onReturn = () => { if (document.visibilityState === 'visible' && S && !setup && !(sample && pausing)) refresh(); };
+document.addEventListener('visibilitychange', onReturn);
+addEventListener('pageshow', ev => { if (ev.persisted) onReturn(); });
 boot();
