@@ -150,3 +150,27 @@ test('icons and categories', () => {
   assert.equal(c.catOf(s, 'Maps'), 'Other'); assert.deepEqual(c.needInfo(s, ['TikTok', 'Maps'], n), []); assert.deepEqual(c.needInfo(s, ['TikTok', 'Maps'], n + 8 * 864e5), ['Maps']);
   s.icons.TikTok = 'data:image/png;base64,AA=='; assert.match(c.iconOf(s, 'TikTok'), /^data:/, 'your own picture wins');
 });
+
+test('staying too long uses extra opens, leaving early still uses one', () => {
+  const s = start(), k = '2026-12-13'; let now = T(k, '10:00');
+  c.apply(s, { type: 'intention.save', value: { ...tik, opens: 9, minutes: 5 } }, now);
+  const go = () => { c.open(s, 'TikTok', '', now); c.apply(s, { type: 'continue', app: 'TikTok' }, now); }, used = () => s.days[k].opens.TikTok;
+  const back = (min, total) => { now += min * 6e4; c.open(s, 'TikTok', '', now); c.sync(s, `TikTok (${total}m)\nMaps (1m)`, null, now); };
+  go(); assert.equal(used(), 1);
+  c.sync(s, 'TikTok 8m', null, now + 4000); assert.equal(used(), 1, 'minutes from before the first visit are free');
+  back(30, 10); assert.equal(used(), 1, 'left early'); go(); assert.equal(used(), 2);
+  back(30, 16); assert.equal(used(), 2, 'one minute over is free'); go();
+  back(30, 28); assert.equal(used(), 5, '12 minutes uses 3'); c.sync(s, 'TikTok 28m', null, now + 5000); assert.equal(used(), 5, 'charged once');
+  assert.deepEqual(c.pauseInfo(s, 'TikTok', now).last, { minutes: 12, opens: 3 });
+  go(); assert.equal(used(), 6); assert.equal(c.pauseInfo(s, 'TikTok', now).last, null);
+  c.sync(s, 'TikTok 29m', null, now + 5000); assert.equal(used(), 6, 'late numbers from the last visit are not charged');
+  back(60, 45); assert.equal(used(), 8); go(); assert.equal(used(), 9); assert.equal(c.judge(s, k, now).broken, false);
+  back(60, 45); go(); assert.equal(used(), 10); assert.equal(c.judge(s, k, now).broken, true);
+  // Going over can use up what's left, but it never pushes you past your limit by itself.
+  const z = start(); let y = T(k, '10:00'); c.apply(z, { type: 'intention.save', value: tik }, y); c.sync(z, 'TikTok (0m)\nMaps (1m)', null, y);
+  for (const total of [1, 16]) { c.open(z, 'TikTok', '', y); c.apply(z, { type: 'continue', app: 'TikTok' }, y); y += 60 * 6e4; c.sync(z, `TikTok (${total}m)`, null, y); }
+  assert.equal(z.days[k].opens.TikTok, 2); assert.equal(c.judge(z, k, y).broken, false);
+});
+test('the same daily total in smaller pieces starts right away', () => {
+  const a = { ...tik, opens: 3, minutes: 15 }; assert.equal(c.looser(a, { ...a, opens: 9, minutes: 5 }), false); assert.equal(c.looser(a, { ...a, opens: 10, minutes: 5 }), true);
+});

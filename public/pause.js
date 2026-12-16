@@ -42,6 +42,7 @@ export function mountPause(root, { app, load, choose, leave, follow = true, prac
     $('p-k').innerHTML = info.broken ? '' : `${FLAME}<span>${days ? `${days} day streak` : 'Your streak starts today'}</span>`;
     const s = info.session;
     $('p-n').textContent = s ? `You're in a session until ${clock(s.end)}.` : out || long ? `${long ? `That's over your ${info.max} minutes. ` : info.broken ? '' : 'Continuing breaks today\'s intention. '}${info.broken || long ? 'Today won\'t count toward your streak.' : days ? `It also ends your ${days} day streak.` : 'Today won\'t count toward your streak.'}` : '';
+    if (info.last && !s) $('p-n').textContent = `Last time you stayed ${spoken(info.last.minutes)}, so it used ${plural(info.last.opens, 'open')}. ${$('p-n').textContent}`.trim();
     $('p-n').className = out || long ? 'over' : '';
     if (s?.beast) { $('p-go')?.remove(); stop(); } else tick();
   }

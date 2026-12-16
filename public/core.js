@@ -269,6 +269,18 @@ export function setInfo(s, found, now) {
 
 const pausing = (s, app, now) => s.intentions.find(i => same(i.app, app) && i.kind === 'opens' && !i.paused && i.days.includes(weekday(todayOf(s, now))));
 
+// Staying past the minutes uses more opens: 12 minutes on a 5 minute open uses 3. One extra
+// minute is free, because Screen Time rounds. It can use up your opens but never push you past
+// them, so only tapping through breaks the day.
+function overtime(s, d, now) {
+  for (const [app, m] of Object.entries(d.marks || {})) {
+    const i = s.intentions.find(x => x.app === app && x.kind === 'opens'), min = val(d.apps, app);
+    if (!i) continue;
+    if (m.base == null || now - m.at < 6e4) { m.base = min; continue; } // numbers from before this visit
+    const extra = Math.min(Math.ceil((min - m.base - 1) / i.minutes) - 1, i.opens - val(d.opens, app) + m.extra);
+    if (extra > m.extra) { d.opens[app] = val(d.opens, app) + extra - m.extra; m.extra = extra; }
+  }
+}
 export function open(s, app, activity, now) {
   roll(s, now);
   app = appName(app);
@@ -283,9 +295,9 @@ export function pauseInfo(s, app, now) {
   roll(s, now);
   const i = pausing(s, appName(app), now);
   if (!i) return { app: appName(app), none: true, wait: s.settings.wait };
-  const d = s.days[todayOf(s, now)], list = s.active && s.lists.find(l => l.id === s.active.listId);
+  const d = s.days[todayOf(s, now)], m = own(d.marks, i.app) ? d.marks[i.app] : null, list = s.active && s.lists.find(l => l.id === s.active.listId);
   return {
-    app: i.app, used: val(d.opens, i.app), limit: i.opens, each: i.minutes, minutes: d.apps ? val(d.apps, i.app) : null, max: cap(i),
+    app: i.app, used: val(d.opens, i.app), limit: i.opens, each: i.minutes, last: m?.extra ? { minutes: val(d.apps, i.app) - m.base, opens: m.extra + 1 } : null, minutes: d.apps ? val(d.apps, i.app) : null, max: cap(i),
     at: d.at, wait: s.settings.wait, link: i.link || '', reason: i.reason || '', streak: streak(s, now), broken: judge(s, todayOf(s, now), now).broken, icon: iconOf(s, i.app),
     session: list?.apps.some(a => same(a, i.app)) ? { end: s.active.end, beast: s.active.beast } : null,
   };
@@ -305,6 +317,7 @@ export function sync(s, text, k, now) {
       d.apps[name] = Math.max(val(d.apps, name), min); // a late sync can never lower a day
     }
     d.at = Math.max(d.at, now);
+    if (k === t) overtime(s, d, now);
   }
   for (const [name, min] of Object.entries(r.sites)) d.sites[name] = Math.max(val(d.sites, name), min);
   s.sync = { raw: r.raw, at: now, unread: r.unread, date: k, count: n };
@@ -323,7 +336,7 @@ export const appLink = v => { const u = str(v, 200); return /^(?!javascript:|dat
 
 // Any part that gets easier makes the whole change wait until tomorrow.
 export function looser(a, b) {
-  return cap(b) > cap(a) || (a.kind === 'opens' && (b.kind !== 'opens' || b.opens > a.opens)) || a.days.some(d => !b.days.includes(d)) || (!a.paused && b.paused) || a.app !== b.app;
+  return cap(b) > cap(a) || (a.kind === 'opens' && b.kind !== 'opens') || a.days.some(d => !b.days.includes(d)) || (!a.paused && b.paused) || a.app !== b.app;
 }
 
 export function apply(s, a, now) {
@@ -336,6 +349,7 @@ export function apply(s, a, now) {
       const i = pausing(s, appName(a.app), now);
       if (i && !own(s.passes, i.app)) {
         d.opens[i.app] = val(d.opens, i.app) + 1;
+        (d.marks ??= {})[i.app] = { base: d.apps ? val(d.apps, i.app) : null, at: now, extra: 0 };
         s.passes[i.app] = { until: now + i.minutes * 6e4 };
         delete s.pending[i.app];
       }
