@@ -151,7 +151,7 @@ export function judge(s, k, now) {
   const plan = k === t ? planFor(s, k) : d?.plan || [];
   const items = plan.map(i => {
     const usedOpens = val(d?.opens, i.app), usedMinutes = val(d?.apps, i.app), max = cap(i);
-    return { ...i, usedOpens, usedMinutes, max, kept: usedMinutes <= max && (i.kind !== 'opens' || !!d?.apps || usedOpens <= i.opens) };
+    return { ...i, usedOpens, usedMinutes, max, kept: usedMinutes <= max && (i.kind !== 'opens' || usedOpens <= i.opens) };
   });
   const broken = items.some(i => !i.kept);
   let status = 'none';
@@ -269,11 +269,6 @@ export function setInfo(s, found, now) {
 
 const pausing = (s, app, now) => s.intentions.find(i => same(i.app, app) && i.kind === 'opens' && !i.paused && i.days.includes(weekday(todayOf(s, now))));
 
-// Time you've already opened but not spent. Leaving early doesn't waste an open: the rest
-// is still there next time. Without Screen Time numbers there's nothing to compare, so it's 0.
-export function spare(i, d) {
-  return i.kind === 'opens' && d?.apps ? Math.max(0, Math.min(val(d.opens, i.app), i.opens) * i.minutes - val(d.apps, i.app)) : 0;
-}
 export function open(s, app, activity, now) {
   roll(s, now);
   app = appName(app);
@@ -290,7 +285,7 @@ export function pauseInfo(s, app, now) {
   if (!i) return { app: appName(app), none: true, wait: s.settings.wait };
   const d = s.days[todayOf(s, now)], list = s.active && s.lists.find(l => l.id === s.active.listId);
   return {
-    app: i.app, used: val(d.opens, i.app), limit: i.opens, each: i.minutes, spare: spare(i, d), minutes: d.apps ? val(d.apps, i.app) : null, max: cap(i),
+    app: i.app, used: val(d.opens, i.app), limit: i.opens, each: i.minutes, minutes: d.apps ? val(d.apps, i.app) : null, max: cap(i),
     at: d.at, wait: s.settings.wait, link: i.link || '', reason: i.reason || '', streak: streak(s, now), broken: judge(s, todayOf(s, now), now).broken, icon: iconOf(s, i.app),
     session: list?.apps.some(a => same(a, i.app)) ? { end: s.active.end, beast: s.active.beast } : null,
   };
@@ -340,9 +335,8 @@ export function apply(s, a, now) {
     case 'continue': {
       const i = pausing(s, appName(a.app), now);
       if (i && !own(s.passes, i.app)) {
-        const left = spare(i, d);
-        if (!left) d.opens[i.app] = val(d.opens, i.app) + 1;
-        s.passes[i.app] = { until: now + Math.min(left || i.minutes, i.minutes) * 6e4 };
+        d.opens[i.app] = val(d.opens, i.app) + 1;
+        s.passes[i.app] = { until: now + i.minutes * 6e4 };
         delete s.pending[i.app];
       }
       break;

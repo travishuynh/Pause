@@ -2,7 +2,7 @@
 
 A personal screen time app for iPhone. When you open an app you want to use less, Pause shows up first and tells you how many times you've opened it today and how long you've spent. You decide whether to go on.
 
-- **Intentions:** limits by opens, by time, or both, with a streak for keeping them. If you leave an app early, the minutes you didn't use carry over
+- **Intentions:** limits by opens, by time, or both, with a streak for keeping them
 - **Sessions:** timed blocks, scheduled or on demand, with [Foqos](https://github.com/awaseem/foqos) doing the actual blocking
 - **Real numbers:** Screen Time totals sent by an Apple Shortcuts automation
 - **XP and rewards:** you earn XP for keeping your limits and spend it on rewards you set

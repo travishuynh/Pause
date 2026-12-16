@@ -118,13 +118,13 @@ const item = (i, kind) => kind === 'opens' ? i.kind === 'opens' : true;
 const status = { kept: 'Kept', missed: 'Missed', today: 'Today', missing: 'No data', none: 'Nothing set' };
 const dot = { kept: ic('check', 17), missed: ic('x', 14), today: '', missing: '', none: '' };
 const updated = at => at ? `Updated ${when(at).replace(/^T/, 't')}` : 'No data yet. Run your shortcut to send today\'s numbers.';
-const color = i => !i.kept ? 'r' : i.usedMinutes === i.max ? '' : 'g';
+const color = i => !i.kept ? 'r' : i.kind === 'opens' && i.usedOpens === i.opens ? '' : 'g';
 
 function intentionRows(items, linked = true) {
   return items.map(i => {
     const id = S.intentions.find(x => x.app === i.app)?.id, over = i.usedMinutes > i.max;
-    const line = i.kind === 'opens' && !over && i.usedOpens < i.opens ? `<span>${i.usedOpens} of ${i.opens} opens</span>` : `<span class="${over ? 'red' : ''}">${over ? `${dur(i.usedMinutes - i.max)} over` : `${dur(i.max - i.usedMinutes)} left`}</span>`;
-    const share = i.usedMinutes / i.max;
+    const line = i.kind === 'opens' && !over ? `<span class="${i.usedOpens > i.opens ? 'red' : ''}">${i.usedOpens} of ${i.opens} opens</span>` : `<span class="${over ? 'red' : ''}">${over ? `${dur(i.usedMinutes - i.max)} over` : `${dur(i.max - i.usedMinutes)} left`}</span>`;
+    const share = i.kind === 'opens' ? Math.max(i.usedOpens / i.opens, i.usedMinutes / i.max) : i.usedMinutes / i.max;
     const inner = `${tile(i.app)}<span class="g"><span class="pair"><b>${e(i.app)}</b>${line}</span>${meter(share, 1, color(i))}<span class="sub">${dur(i.usedMinutes)} of ${dur(i.max)}</span></span>`;
     return linked && id ? `<button class="row" data-a="intention" data-v="${e(id)}">${inner}${CH}</button>` : `<div class="row">${inner}</div>`;
   }).join('');
@@ -440,7 +440,7 @@ function editIntention(id, app) {
       const looser = old && old.since !== today() && C.looser(old, d), opens = d.kind === 'opens';
       return `<div class="seg">${[['opens', 'Opens and time'], ['minutes', 'Daily time']].map(([k, l]) => `<button data-a="d-kind" data-v="${k}" class="${d.kind === k ? 'on' : ''}" aria-pressed="${d.kind === k}">${l}</button>`).join('')}</div>
       <div class="card say">${opens ? "I'll open" : "I'll use"} ${old ? e(d.app) : d.other ? `<span class="pick tok"><input data-f="app" value="${e(d.app)}" placeholder="App name" aria-label="App name" style="padding:0;margin:0"></span>` : appPick(d.app)} ${opens ? `no more than ${pick('data-c="d-opens"', Array.from({ length: 50 }, (_, i) => [i + 1, i + 1]), d.opens, 'tok', 'Opens a day')} times a day for ${pick('data-c="d-min"', mins([1, 2, 3, 5, 10, 15, 20, 30, 45, 60], d.minutes), d.minutes, 'tok', 'Minutes each time')} each time.` : `for no more than ${pick('data-c="d-min"', mins(DAILY, d.minutes), d.minutes, 'tok', 'Minutes a day')} a day.`}</div>
-      <p class="note">${opens ? `That's up to ${dur(d.opens * d.minutes)} a day. Opening ${e(d.app || 'it')} shows the pause screen. If you leave early, the minutes you didn't use carry over.` : 'Daily time works for any app. There\'s no pause screen and opens aren\'t counted.'}</p>
+      <p class="note">${opens ? `That's up to ${dur(d.opens * d.minutes)} a day. Opening ${e(d.app || 'it')} shows the pause screen.` : 'Daily time works for any app. There\'s no pause screen and opens aren\'t counted.'}</p>
       <div class="card">${daysRow(d.days, 'd-day')}</div>
       ${opens ? `<h3>Your reminder</h3><div class="list"><div class="row"><input class="in" data-f="reason" value="${e(d.reason || '')}" maxlength="120" placeholder="I want to finish my book this week" aria-label="Your reminder"></div></div><p class="note">Shows on the pause screen every time.</p>` : ''}
       <div class="list"><label class="row"><span class="g">Active</span><input type="checkbox" class="sw" role="switch" data-c="d-active"${d.paused ? '' : ' checked'}></label>${opens ? field('App link', 'link', d.link, 'placeholder="tiktok://" autocapitalize="none" autocorrect="off" inputmode="url"') : ''}</div>

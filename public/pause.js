@@ -15,35 +15,33 @@ export function mountPause(root, { app, load, choose, leave, follow = true, prac
 <div class="p-btns"><button class="p-main" id="p-no">Not now</button><button class="p-alt" id="p-go" disabled>Open ${esc(app)}</button></div>`;
   const $ = i => root.querySelector('#' + i);
   const stop = () => clearInterval(timer);
-  const turn = () => Math.min(info.spare || info.each, info.each); // minutes until the next pause
 
   function tick() {
     if (!info || busy) return;
     const go = $('p-go'), left = Math.ceil(info.wait - (Date.now() - started) / 1000);
     if (!go) return stop();
     go.disabled = left > 0;
-    go.textContent = left > 0 ? `Open ${info.app} in ${left}` : `Open ${info.app}${info.each ? ` for ${turn()} min` : ''}`;
+    go.textContent = left > 0 ? `Open ${info.app} in ${left}` : `Open ${info.app}${info.each ? ` for ${info.each} min` : ''}`;
     if (left <= 0) stop();
   }
   function show() {
-    const n = info.used + 1, left = info.spare || 0, out = !left && n > info.limit, long = info.minutes != null && info.minutes > info.max;
+    const n = info.used + 1, out = n > info.limit, long = info.minutes != null && info.minutes > info.max;
     if (info.icon) root.querySelector('.p-tile').innerHTML = `<img alt="" src="${esc(info.icon)}">`;
     if (info.none) {
       $('p-h').textContent = `${info.app || 'This app'} has no opens limit today`;
       $('p-s').textContent = 'Add an intention in the app to get a pause here.';
       return tick();
     }
-    $('p-h').textContent = left ? `You have ${spoken(left)} left over` : out ? `You've used all ${info.limit} opens` : `This is open ${n} of ${info.limit}`;
+    $('p-h').textContent = out ? `You've used all ${info.limit} opens` : `This is open ${n} of ${info.limit}`;
     $('p-s').textContent = practice ? 'This is practice, so nothing is counted.' : info.minutes == null ? `No Screen Time numbers for ${info.app} yet today.` : `You've spent ${spoken(info.minutes)} on ${info.app} today.`;
     if (info.limit <= 20) {
-      $('p-o').innerHTML = `<div class="p-dots" role="img" aria-label="${info.used} of ${info.limit} opens used">${Array.from({ length: info.limit }, (_, i) => `<i class="${i < info.used ? 'on' : i === info.used && !left ? 'now' : ''}"></i>`).join('')}</div>`;
+      $('p-o').innerHTML = `<div class="p-dots" role="img" aria-label="${info.used} of ${info.limit} opens used">${Array.from({ length: info.limit }, (_, i) => `<i class="${i < info.used ? 'on' : i === info.used ? 'now' : ''}"></i>`).join('')}</div>`;
     }
     $('p-r').textContent = info.reason || '';
     const days = info.streak;
     $('p-k').innerHTML = info.broken ? '' : `${FLAME}<span>${days ? `${days} day streak` : 'Your streak starts today'}</span>`;
     const s = info.session;
     $('p-n').textContent = s ? `You're in a session until ${clock(s.end)}.` : out || long ? `${long ? `That's over your ${info.max} minutes. ` : info.broken ? '' : 'Continuing breaks today\'s intention. '}${info.broken || long ? 'Today won\'t count toward your streak.' : days ? `It also ends your ${days} day streak.` : 'Today won\'t count toward your streak.'}` : '';
-    if (left && !s && !long) $('p-n').textContent = 'This won\'t use another open.';
     $('p-n').className = out || long ? 'over' : '';
     if (s?.beast) { $('p-go')?.remove(); stop(); } else tick();
   }
@@ -68,10 +66,9 @@ export function mountPause(root, { app, load, choose, leave, follow = true, prac
   $('p-go').onclick = async () => {
     if (busy || $('p-go').disabled) return; busy = true;
     $('p-go').disabled = true;
-    const mins = info.each ? turn() : 5;
     try { await choose('continue'); } catch (e) { busy = false; return fail(e); }
     if (practice) return end(`${info.app} would open now`, `You'd have ${info.each} minutes before the next pause, and it would use 1 of your ${info.limit} opens.`, 'Continue');
-    end(`${info.app} is yours for ${mins} min`, info.link ? 'If it doesn\'t open by itself, switch back to it.' : `Switch back to ${info.app}.`, 'See today');
+    end(`${info.app} is yours for ${info.each || 5} min`, info.link ? 'If it doesn\'t open by itself, switch back to it.' : `Switch back to ${info.app}.`, 'See today');
     if (info.link && follow) location.href = info.link;
   };
   timer = setInterval(tick, 200);

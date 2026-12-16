@@ -150,21 +150,3 @@ test('icons and categories', () => {
   assert.equal(c.catOf(s, 'Maps'), 'Other'); assert.deepEqual(c.needInfo(s, ['TikTok', 'Maps'], n), []); assert.deepEqual(c.needInfo(s, ['TikTok', 'Maps'], n + 8 * 864e5), ['Maps']);
   s.icons.TikTok = 'data:image/png;base64,AA=='; assert.match(c.iconOf(s, 'TikTok'), /^data:/, 'your own picture wins');
 });
-
-test('minutes you did not use carry over to the next open', () => {
-  const s = start(), day = '2026-12-13'; let now = T(day, '10:00');
-  c.apply(s, { type: 'intention.save', value: { ...tik, opens: 3, minutes: 15 } }, now);
-  const go = () => { c.open(s, 'TikTok', '', now); c.apply(s, { type: 'continue', app: 'TikTok' }, now); };
-  c.sync(s, 'TikTok 0m, Maps 1m', null, now); go();
-  now += 60 * 6e4; c.sync(s, 'TikTok 6m', null, now);
-  assert.equal(c.open(s, 'TikTok', '', now), 'PAUSE', 'it still pauses'); assert.equal(c.pauseInfo(s, 'TikTok', now).spare, 9);
-  go(); assert.equal(s.days[day].opens.TikTok, 1, 'no new open'); assert.equal(s.passes.TikTok.until, now + 9 * 6e4);
-  now += 60 * 6e4; c.sync(s, 'TikTok 15m', null, now); go(); assert.equal(s.days[day].opens.TikTok, 2);
-  // Three opens, 21 minutes: 24 minutes are still there, at most 15 at a time.
-  s.days[day].opens.TikTok = 3; now += 60 * 6e4; c.sync(s, 'TikTok 21m', null, now);
-  assert.equal(c.pauseInfo(s, 'TikTok', now).spare, 24); go(); assert.equal(s.days[day].opens.TikTok, 3); assert.equal(s.passes.TikTok.until, now + 15 * 6e4);
-  // An extra open tapped under the old counting doesn't break a day that is under its minutes.
-  s.days[day].opens.TikTok = 4; assert.equal(c.judge(s, day, now).broken, false); assert.equal(c.pauseInfo(s, 'TikTok', now).spare, 24);
-  now += 60 * 6e4; c.sync(s, 'TikTok 45m', null, now); assert.equal(c.pauseInfo(s, 'TikTok', now).spare, 0); assert.equal(c.judge(s, day, now).broken, false);
-  c.sync(s, 'TikTok 46m', null, now); assert.equal(c.judge(s, day, now).broken, true);
-});
