@@ -174,3 +174,14 @@ test('staying too long uses extra opens, leaving early still uses one', () => {
 test('the same daily total in smaller pieces starts right away', () => {
   const a = { ...tik, opens: 3, minutes: 15 }; assert.equal(c.looser(a, { ...a, opens: 9, minutes: 5 }), false); assert.equal(c.looser(a, { ...a, opens: 10, minutes: 5 }), true);
 });
+
+test('says why an app is let through', () => {
+  const s = start('2026-12-15'), n = T('2026-12-16', '10:00'); assert.equal(c.whyGo(s, 'TikTok', n), 'no limit for this app');
+  c.apply(s, { type: 'intention.save', value: { ...tik, kind: 'minutes', minutes: 45 } }, T('2026-12-15', '10:00')); assert.match(c.whyGo(s, 'TikTok', n), /^daily time has/);
+  c.apply(s, { type: 'intention.save', value: { ...tik, opens: 9, minutes: 10 } }, n); assert.match(c.whyGo(s, 'TikTok', n), /start tomorrow/);
+  c.apply(s, { type: 'intention.save', value: { ...tik, opens: 9, minutes: 5 } }, n); assert.equal(c.open(s, 'TikTok', '', n), 'PAUSE');
+});
+test('app.js loads without syntax errors', async () => {
+  const { execFileSync } = await import('node:child_process');
+  for (const f of ['app.js', 'pause.js', 'sample.js']) execFileSync(process.execPath, ['--check', new URL(`../public/${f}`, import.meta.url).pathname]);
+});

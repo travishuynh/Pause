@@ -281,6 +281,15 @@ function overtime(s, d, now) {
     if (extra > m.extra) { d.opens[app] = val(d.opens, app) + extra - m.extra; m.extra = extra; }
   }
 }
+// Why an app is let through. No app names, so it's safe to put in a log.
+export function whyGo(s, app, now) {
+  const i = s.intentions.find(x => same(x.app, appName(app)));
+  if (!i) return 'no limit for this app';
+  if (i.paused) return 'limit is off';
+  if (!i.days.includes(weekday(todayOf(s, now)))) return 'limit is not on today';
+  if (i.kind !== 'opens') return i.next?.set?.kind === 'opens' ? 'daily time today, opens start tomorrow' : 'daily time has no pause screen';
+  return own(s.passes, i.app) ? 'already opened, time left' : 'unknown';
+}
 export function open(s, app, activity, now) {
   roll(s, now);
   app = appName(app);

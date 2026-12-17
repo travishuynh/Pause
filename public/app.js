@@ -50,6 +50,7 @@ const COMMON = ['TikTok', 'YouTube', 'Instagram', 'Snapchat', 'X', 'Reddit', 'Fa
 const LINKS = { TikTok: 'tiktok://', YouTube: 'youtube://', Instagram: 'instagram://', Snapchat: 'snapchat://', X: 'twitter://', Reddit: 'reddit://', Facebook: 'fb://', Threads: 'barcelona://', Netflix: 'nflx://', Twitch: 'twitch://', Discord: 'discord://', Pinterest: 'pinterest://' };
 const known = () => [...new Set([...COMMON, ...S.lists.flatMap(l => l.apps), ...Object.values(S.days).slice(-14).flatMap(d => Object.keys(d.apps || {}))])].sort((a, b) => a.localeCompare(b));
 const GOALS = [60, 90, 120, 150, 180, 210, 240, 270, 300, 360, 420, 480];
+const EACH = [1, 2, 3, 5, 10, 15, 20, 30, 45, 60]; // minutes for each open
 const DAILY = [5, 10, 15, 20, 30, 45, 60, 75, 90, 120, 150, 180, 240];
 const PRESETS = [{ name: 'Morning', start: '06:00', end: '08:30', days: [1, 2, 3, 4, 5] }, { name: 'Work', start: '09:30', end: '17:00', days: [1, 2, 3, 4, 5] }, { name: 'Dinner', start: '18:30', end: '19:30', days: [0, 1, 2, 3, 4, 5, 6] }, { name: 'Bedtime', start: '22:00', end: '05:00', days: [0, 1, 2, 3, 4, 5, 6] }];
 const TIPS = [
@@ -122,10 +123,10 @@ const color = i => !i.kept ? 'r' : i.kind === 'opens' && i.usedOpens === i.opens
 
 function intentionRows(items, linked = true) {
   return items.map(i => {
-    const id = S.intentions.find(x => x.app === i.app)?.id, over = i.usedMinutes > i.max;
+    const cur = S.intentions.find(x => x.app === i.app), id = cur?.id, over = i.usedMinutes > i.max;
     const line = i.kind === 'opens' && !over ? `<span class="${i.usedOpens > i.opens ? 'red' : ''}">${i.usedOpens} of ${i.opens} opens</span>` : `<span class="${over ? 'red' : ''}">${over ? `${dur(i.usedMinutes - i.max)} over` : `${dur(i.max - i.usedMinutes)} left`}</span>`;
     const share = i.kind === 'opens' ? Math.max(i.usedOpens / i.opens, i.usedMinutes / i.max) : i.usedMinutes / i.max;
-    const inner = `${tile(i.app)}<span class="g"><span class="pair"><b>${e(i.app)}</b>${line}</span>${meter(share, 1, color(i))}<span class="sub">${dur(i.usedMinutes)} of ${dur(i.max)}</span></span>`;
+    const inner = `${tile(i.app)}<span class="g"><span class="pair"><b>${e(i.app)}</b>${line}</span>${meter(share, 1, color(i))}<span class="sub">${dur(i.usedMinutes)} of ${dur(i.max)}${linked && i.kind === 'minutes' ? ', no pause screen' : ''}</span>${linked && cur?.next ? `<span class="sub">${cur.next.remove ? 'Ends tonight' : 'New limit starts tomorrow'}</span>` : ''}</span>`;
     return linked && id ? `<button class="row" data-a="intention" data-v="${e(id)}">${inner}${CH}</button>` : `<div class="row">${inner}</div>`;
   }).join('');
 }
@@ -439,13 +440,13 @@ function editIntention(id, app) {
     body() {
       const looser = old && old.since !== today() && C.looser(old, d), opens = d.kind === 'opens';
       return `<div class="seg">${[['opens', 'Opens and time'], ['minutes', 'Daily time']].map(([k, l]) => `<button data-a="d-kind" data-v="${k}" class="${d.kind === k ? 'on' : ''}" aria-pressed="${d.kind === k}">${l}</button>`).join('')}</div>
-      <div class="card say">${opens ? "I'll open" : "I'll use"} ${old ? e(d.app) : d.other ? `<span class="pick tok"><input data-f="app" value="${e(d.app)}" placeholder="App name" aria-label="App name" style="padding:0;margin:0"></span>` : appPick(d.app)} ${opens ? `no more than ${pick('data-c="d-opens"', Array.from({ length: 50 }, (_, i) => [i + 1, i + 1]), d.opens, 'tok', 'Opens a day')} times a day for ${pick('data-c="d-min"', mins([1, 2, 3, 5, 10, 15, 20, 30, 45, 60], d.minutes), d.minutes, 'tok', 'Minutes each time')} each time.` : `for no more than ${pick('data-c="d-min"', mins(DAILY, d.minutes), d.minutes, 'tok', 'Minutes a day')} a day.`}</div>
+      <div class="card say">${opens ? "I'll open" : "I'll use"} ${old ? e(d.app) : d.other ? `<span class="pick tok"><input data-f="app" value="${e(d.app)}" placeholder="App name" aria-label="App name" style="padding:0;margin:0"></span>` : appPick(d.app)} ${opens ? `no more than ${pick('data-c="d-opens"', Array.from({ length: 50 }, (_, i) => [i + 1, i + 1]), d.opens, 'tok', 'Opens a day')} times a day for ${pick('data-c="d-min"', mins(EACH, d.minutes), d.minutes, 'tok', 'Minutes each time')} each time.` : `for no more than ${pick('data-c="d-min"', mins(DAILY, d.minutes), d.minutes, 'tok', 'Minutes a day')} a day.`}</div>
       <p class="note">${opens ? `That's up to ${dur(d.opens * d.minutes)} a day. Opening ${e(d.app || 'it')} shows the pause screen. Staying longer than ${dur(d.minutes)} uses extra opens.` : 'Daily time works for any app. There\'s no pause screen and opens aren\'t counted.'}</p>
+      ${looser ? `<p class="note" role="status" style="color:var(--red-ink);font-weight:600">This starts tomorrow, because it ${C.cap(d) > C.cap(old) ? `allows ${dur(C.cap(d))} a day and today's limit is ${dur(C.cap(old))}. To start now, keep it at ${dur(C.cap(old))} or less` : 'is looser than today\'s limit'}.</p>` : ''}
       <div class="card">${daysRow(d.days, 'd-day')}</div>
       ${opens ? `<h3>Your reminder</h3><div class="list"><div class="row"><input class="in" data-f="reason" value="${e(d.reason || '')}" maxlength="120" placeholder="I want to finish my book this week" aria-label="Your reminder"></div></div><p class="note">Shows on the pause screen every time.</p>` : ''}
       <div class="list"><label class="row"><span class="g">Active</span><input type="checkbox" class="sw" role="switch" data-c="d-active"${d.paused ? '' : ' checked'}></label>${opens ? field('App link', 'link', d.link, 'placeholder="tiktok://" autocapitalize="none" autocorrect="off" inputmode="url"') : ''}</div>
       ${opens ? '<p class="note">The app link is how "Open" on the pause screen gets you back to the app. You can leave it empty.</p>' : ''}
-      ${looser ? '<p class="note">This is looser than your current limit, so it starts tomorrow.</p>' : ''}
       ${old?.next ? `<div class="list"><div class="row"><span class="g">${old.next.remove ? 'Ends tonight' : 'New limit starts tomorrow'}</span><button class="link" data-a="undo-next" data-v="${e(old.id)}">Undo</button></div></div>` : ''}
       ${opens ? `<h3>Connect it</h3><div class="card"><p style="line-height:1.4">Opens are only counted once this app has its own automation in Shortcuts.</p><button class="link" data-a="automation" data-v="${e(d.app)}">Show the steps</button></div>` : ''}
       ${old ? `<button class="big" style="background:var(--card);color:var(--red-ink);margin-top:1.2rem" data-a="del-intention" data-v="${e(old.id)}">Delete intention</button>` : ''}`;
@@ -665,7 +666,7 @@ const A = {
   'show-session'() { showSession = true; render(); }, 'hide-session'() { showSession = false; render(); },
   async 'end-session'() { if (await ask('End this session?', 'You won\'t earn XP for it. You\'ll also need to turn off Foqos yourself.', [['End session', 'bad'], ['Keep going', 'go']]) === 0) act({ type: 'session.end' }); },
   skip() { const a = S.active, left = a.end - now(); a.start -= left; a.end -= left; render(); },
-  'd-kind'(v) { if (draft.kind !== v) { draft.kind = v; draft.minutes = v === 'opens' ? 10 : 60; } drawSheet(); }, 'd-day'(v) { toggle(draft.days, +v).sort(); drawSheet(); }, 'd-has'(v) { toggle(draft.apps, v); drawSheet(); },
+  'd-kind'(v) { if (draft.kind !== v) { const fit = (list, max) => list.filter(m => m <= max).at(-1) || list[0]; draft.minutes = v === 'opens' ? fit(EACH, draft.minutes / draft.opens) : fit(DAILY, draft.minutes * draft.opens); draft.kind = v; } drawSheet(); }, 'd-day'(v) { toggle(draft.days, +v).sort(); drawSheet(); }, 'd-has'(v) { toggle(draft.apps, v); drawSheet(); },
   'undo-next'(v) { act({ type: 'intention.undo', id: v }); closeSheet(); },
   async 'del-intention'(v) { const i = S.intentions.find(x => x.id === v), nowish = i.since === today() || i.paused; if (await ask(`Delete the ${i.app} intention?`, nowish ? 'It\'s removed right away.' : 'It still counts today and ends tonight.', [['Cancel'], ['Delete', 'bad']]) === 1) { closeSheet(); act({ type: 'intention.delete', id: v }); } },
   async 'del-schedule'(v) { if (await ask('Delete this session?', 'It won\'t appear in Schedules anymore.', [['Cancel'], ['Delete', 'bad']]) === 1) { closeSheet(); act({ type: 'schedule.delete', id: v }); } },
