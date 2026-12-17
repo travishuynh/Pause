@@ -178,7 +178,11 @@ test('the same daily total in smaller pieces starts right away', () => {
 test('says why an app is let through', () => {
   const s = start('2026-12-15'), n = T('2026-12-16', '10:00'); assert.equal(c.whyGo(s, 'TikTok', n), 'no limit for this app');
   c.apply(s, { type: 'intention.save', value: { ...tik, kind: 'minutes', minutes: 45 } }, T('2026-12-15', '10:00')); assert.match(c.whyGo(s, 'TikTok', n), /^daily time has/);
-  c.apply(s, { type: 'intention.save', value: { ...tik, opens: 9, minutes: 10 } }, n); assert.match(c.whyGo(s, 'TikTok', n), /start tomorrow/);
+  c.apply(s, { type: 'intention.save', value: { ...tik, opens: 9, minutes: 10 } }, n); assert.equal(c.open(s, 'TikTok', '', n), 'PAUSE', 'starts today'); assert.equal(s.intentions[0].next, undefined);
+  // One saved under the old rule starts as soon as anything loads.
+  Object.assign(s.intentions[0], { kind: 'minutes', minutes: 45, next: { from: '2026-12-17', set: { ...tik, opens: 9, minutes: 10 } } }); assert.equal(c.open(s, 'TikTok', '', n), 'PAUSE'); assert.equal(s.intentions[0].next, undefined);
+  // Opens to more opens still waits.
+  c.apply(s, { type: 'intention.save', value: { ...tik, opens: 20, minutes: 10 } }, n); assert.equal(s.intentions[0].next.from, '2026-12-17'); assert.equal(s.intentions[0].opens, 9);
   c.apply(s, { type: 'intention.save', value: { ...tik, opens: 9, minutes: 5 } }, n); assert.equal(c.open(s, 'TikTok', '', n), 'PAUSE');
 });
 test('app.js loads without syntax errors', async () => {

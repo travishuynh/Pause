@@ -121,6 +121,7 @@ export function roll(s, now) {
     applyDue(s);
   }
   day(s, t);
+  for (const i of s.intentions) if (i.next?.set && !looser(i, i.next.set)) { Object.assign(i, i.next.set); delete i.next; }
   for (const [a, p] of Object.entries(s.passes)) if (p.until <= now) delete s.passes[a];
   for (const [a, p] of Object.entries(s.pending)) if (p < now - 15 * 6e4) delete s.pending[a];
   // After 90 days keep the day's total and the apps with intentions, so loading stays fast.
@@ -287,7 +288,7 @@ export function whyGo(s, app, now) {
   if (!i) return 'no limit for this app';
   if (i.paused) return 'limit is off';
   if (!i.days.includes(weekday(todayOf(s, now)))) return 'limit is not on today';
-  if (i.kind !== 'opens') return i.next?.set?.kind === 'opens' ? 'daily time today, opens start tomorrow' : 'daily time has no pause screen';
+  if (i.kind !== 'opens') return 'daily time has no pause screen';
   return own(s.passes, i.app) ? 'already opened, time left' : 'unknown';
 }
 export function open(s, app, activity, now) {
@@ -344,8 +345,9 @@ export const foqosLink = v => { const u = str(v, 200); return /^https:\/\/(www\.
 export const appLink = v => { const u = str(v, 200); return /^(?!javascript:|data:|vbscript:|file:|blob:)[a-z][a-z0-9+.-]*:\/\/\S*$/i.test(u) ? u : ''; };
 
 // Any part that gets easier makes the whole change wait until tomorrow.
+// Going from daily time to opens adds a pause screen, so it never has to wait.
 export function looser(a, b) {
-  return cap(b) > cap(a) || (a.kind === 'opens' && b.kind !== 'opens') || a.days.some(d => !b.days.includes(d)) || (!a.paused && b.paused) || a.app !== b.app;
+  return (cap(b) > cap(a) && !(a.kind !== 'opens' && b.kind === 'opens')) || (a.kind === 'opens' && b.kind !== 'opens') || a.days.some(d => !b.days.includes(d)) || (!a.paused && b.paused) || a.app !== b.app;
 }
 
 export function apply(s, a, now) {
