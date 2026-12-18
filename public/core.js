@@ -400,6 +400,14 @@ export function apply(s, a, now) {
       break;
     }
     case 'flag': if (['toured', 'installed', 'checklistHidden'].includes(a.name)) s.settings[a.name] = !!a.value; break;
+    // Judges a recent day by today's limits instead, for when a limit changed partway through.
+    // It only swaps the limits. The minutes and opens you used stay as they were.
+    case 'day.relimit': {
+      const k = str(a.day, 10), d = s.days[k];
+      if (!d?.plan || k >= t || k < addDays(t, -7)) break;
+      d.plan = d.plan.map(p => { const i = s.intentions.find(x => x.app === p.app); return i ? { ...p, kind: i.kind, opens: i.opens, minutes: i.minutes } : p; });
+      break;
+    }
     case 'wait': s.settings.wait = clamp(a.value, 0, 60, 5); break;
     case 'tz': if (validTz(a.value)) { s.settings.tz = a.value; const n = todayOf(s, now); if (n < s.last) s.last = n; if (s.created > n) s.created = n; roll(s, now); } break;
     case 'partner': s.partner = { name: str(a.name, 40), phone: str(a.phone, 24).replace(/[^\d+]/g, '') }; break;

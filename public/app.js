@@ -493,12 +493,16 @@ function editList(id) {
     },
   });
 }
+function relimitFoot(k) {
+      const j = C.judge(S, k, now()), cur = j.items.filter(i => !i.kept && S.intentions.some(x => x.app === i.app && (x.kind !== i.kind || x.opens !== i.opens || x.minutes !== i.minutes)));
+      return j.status === 'missed' && k >= C.addDays(today(), -7) && cur.length ? `<p class="note">${cur.map(i => `${e(i.app)} had ${i.kind === 'opens' ? `${plural(i.opens, 'open')} of ${dur(i.minutes)}` : `a ${dur(i.max)} daily limit`} this day.`).join(' ')}</p><button class="big soft" data-a="relimit" data-v="${k}">Use today's limits for this day</button>` : '';
+}
 function daySheet(k, title) {
   openSheet({
     title: title || date(k, { weekday: 'long', month: 'short', day: 'numeric' }), body() {
       const j = C.judge(S, k, now()), xp = C.dayXp(S, k, now());
       const lead = j.status === 'kept' ? 'You kept every intention.' : j.status === 'missed' ? `You went over on ${j.items.filter(i => !i.kept).map(i => i.app).join(' and ')}.` : j.status === 'today' ? (j.broken ? 'You went over an intention today.' : j.items.length ? 'You\'re on track so far.' : 'No intentions are set for today.') : j.status === 'missing' ? 'No data was saved for this day, so it doesn\'t change your streak.' : 'No intentions were set for this day.';
-      return `<p class="lead" style="margin:.2rem .3rem 1rem;font-size:1.29rem">${e(lead)}</p>${j.items.length && j.status !== 'missing' ? `<div class="list ic">${intentionRows(j.items, false)}</div>` : ''}<div class="list">${[['Screen time', j.total == null ? 'No data' : dur(j.total)], ['Daily goal', j.goal ? dur(j.goal) : 'None'], ['Time blocked', dur(j.blocked / 6e4)], ['XP earned', num(xp)]].map(r => `<div class="row"><span class="g">${r[0]}</span><span class="v">${r[1]}</span></div>`).join('')}</div>${j.at ? `<p class="note">${updated(j.at)}</p>` : ''}`;
+      return `<p class="lead" style="margin:.2rem .3rem 1rem;font-size:1.29rem">${e(lead)}</p>${j.items.length && j.status !== 'missing' ? `<div class="list ic">${intentionRows(j.items, false)}</div>` : ''}<div class="list">${[['Screen time', j.total == null ? 'No data' : dur(j.total)], ['Daily goal', j.goal ? dur(j.goal) : 'None'], ['Time blocked', dur(j.blocked / 6e4)], ['XP earned', num(xp)]].map(r => `<div class="row"><span class="g">${r[0]}</span><span class="v">${r[1]}</span></div>`).join('')}</div>${j.at ? `<p class="note">${updated(j.at)}</p>` : ''}` + relimitFoot(k);
     },
   });
 }
@@ -655,7 +659,7 @@ async function refresh() {
 
 const toggle = (arr, v) => { const i = arr.indexOf(v); if (i < 0) arr.push(v); else arr.splice(i, 1); return arr; };
 const A = {
-  tab(v) { tab = v; if (v === 'usage') weekAt = 0; render(); scrollTo(0, 0); }, mode(v) { mode = v; weekAt = 0; more = false; render(); }, 'by-cat'() { byCat = !byCat; more = false; render(); }, more() { more = true; render(); }, app: appSheet, cat: catSheet, 'limit-app': a => editIntention(null, a), week(v) { weekAt = Math.min(0, weekAt + +v); render(); },
+  tab(v) { tab = v; if (v === 'usage') weekAt = 0; render(); scrollTo(0, 0); }, mode(v) { mode = v; weekAt = 0; more = false; render(); }, 'by-cat'() { byCat = !byCat; more = false; render(); }, more() { more = true; render(); }, app: appSheet, cat: catSheet, relimit: k => { act({ type: 'day.relimit', day: k }); drawSheet(); toast(C.judge(S, k, now()).status === 'kept' ? 'Updated. That day counts as kept.' : 'Updated, but you still went over that day.'); }, 'limit-app': a => editIntention(null, a), week(v) { weekAt = Math.min(0, weekAt + +v); render(); },
   day: v => daySheet(v), close: closeSheet, save: () => sheets.at(-1)?.save?.(), settings, rewards, reward: editReward, tip, partner, shortcuts, automation, sync: lastSync, 'key-help': keyHelp, icons, 'try-pause': tryPause, goal: settings,
   review() { daySheet(C.addDays(today(), -1), 'Yesterday\'s review'); if (!S.days[today()].q.review) act({ type: 'quest', quest: 'review' }); },
   'to-block'() { $('.block').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); $('.block .big').focus({ preventScroll: true }); },

@@ -189,3 +189,13 @@ test('app.js loads without syntax errors', async () => {
   const { execFileSync } = await import('node:child_process');
   for (const f of ['app.js', 'pause.js', 'sample.js']) execFileSync(process.execPath, ['--check', new URL(`../public/${f}`, import.meta.url).pathname]);
 });
+
+test('a recent day can be judged by the current limits', () => {
+  const s = start('2026-12-10'); let n = T('2026-12-16', '10:00');
+  c.apply(s, { type: 'intention.save', value: { ...tik, kind: 'minutes', minutes: 30 } }, T('2026-12-10', '10:00'));
+  c.roll(s, n); c.sync(s, 'TikTok (40m)', null, n); n = T('2026-12-17', '10:00'); c.roll(s, n);
+  assert.equal(c.judge(s, '2026-12-16', n).status, 'missed');
+  c.apply(s, { type: 'intention.save', value: { ...tik, opens: 9, minutes: 5 } }, n); c.apply(s, { type: 'day.relimit', day: '2026-12-16' }, n);
+  assert.equal(c.judge(s, '2026-12-16', n).status, 'kept'); assert.equal(s.days['2026-12-16'].apps.TikTok, 40, 'minutes unchanged');
+  c.apply(s, { type: 'day.relimit', day: '2026-12-01' }, n); c.apply(s, { type: 'day.relimit', day: '2026-12-17' }, n);
+});
