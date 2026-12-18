@@ -199,3 +199,9 @@ test('a recent day can be judged by the current limits', () => {
   assert.equal(c.judge(s, '2026-12-16', n).status, 'kept'); assert.equal(s.days['2026-12-16'].apps.TikTok, 40, 'minutes unchanged');
   c.apply(s, { type: 'day.relimit', day: '2026-12-01' }, n); c.apply(s, { type: 'day.relimit', day: '2026-12-17' }, n);
 });
+
+test('apps that do not count are left out of totals and the goal', () => {
+  const s = start('2026-12-15'), n = T('2026-12-16', '10:00'); c.roll(s, n); c.sync(s, 'TikTok (30m)\nBooks (40m)', null, n);
+  const d = s.days['2026-12-16']; assert.equal(c.total(d), 70); assert.equal(c.counted(s, d), 30, 'Books by default');
+  c.apply(s, { type: 'skip', value: [] }, n); assert.equal(c.counted(s, d), 70); c.apply(s, { type: 'skip', value: ['TikTok', 'Books'] }, n); assert.equal(c.counted(s, d), 0);
+});

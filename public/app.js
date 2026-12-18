@@ -206,13 +206,13 @@ function catSheet(c) {
 function usage() {
   const t = today(), seg = `<div class="seg" role="tablist">${[['day', 'Day'], ['week', 'Week']].map(([k, l]) => `<button role="tab" aria-selected="${mode === k}" class="${mode === k ? 'on' : ''}" data-a="mode" data-v="${k}">${l}</button>`).join('')}</div>`;
   if (mode === 'day') {
-    const d = S.days[t], tot = C.total(d), goal = S.settings.goal, over = tot - goal, backs = Object.values(d.backs).reduce((a, b) => a + b, 0);
+    const d = S.days[t], tot = C.counted(S, d), goal = S.settings.goal, over = tot - goal, backs = Object.values(d.backs).reduce((a, b) => a + b, 0);
     return `<h1>Screen Time</h1>${seg}<div class="card"><button class="head indigo" data-a="goal">${ic('glass')}<span class="t">Today</span><span class="x">Goal ${dur(goal)}</span>${CH}</button>
-    ${tot == null ? `<p class="lead">No data yet. Run your shortcut to send today's numbers.</p>` : `<div class="num xl" style="margin-top:1rem">${big(tot)}</div>${meter(tot, goal, `thick ${over > 0 ? 'r' : ''}`)}<p class="${over > 0 ? 'red' : ''}">${over > 0 ? `<b>${dur(over)} over your goal</b>` : over === 0 ? 'You\'ve reached your goal' : `${dur(-over)} left`}</p>`}</div><p class="note">${tot == null ? '' : updated(d.at)}</p>
+    ${tot == null ? `<p class="lead">No data yet. Run your shortcut to send today's numbers.</p>` : `<div class="num xl" style="margin-top:1rem">${big(tot)}</div>${meter(tot, goal, `thick ${over > 0 ? 'r' : ''}`)}<p class="${over > 0 ? 'red' : ''}">${over > 0 ? `<b>${dur(over)} over your goal</b>` : over === 0 ? 'You\'ve reached your goal' : `${dur(-over)} left`}</p>`}</div><p class="note">${tot == null ? '' : updated(d.at)}${skipNote(d)}</p>
     ${tot == null ? '' : mostUsed(d.apps)}
     <div class="card"><div class="head teal">${ic('hand')}<span class="t">Pause screen</span></div><p class="lead" style="margin-bottom:0">${backs ? `You backed out ${plural(backs, 'time')} today.` : 'You haven\'t backed out today.'}</p></div>`;
   }
-  const ws = C.addDays(C.weekStart(t), weekAt * 7), ks = [0, 1, 2, 3, 4, 5, 6].map(i => C.addDays(ws, i)), v = ks.map(k => C.total(S.days[k])), past = v.filter((x, i) => x != null && ks[i] < t);
+  const ws = C.addDays(C.weekStart(t), weekAt * 7), ks = [0, 1, 2, 3, 4, 5, 6].map(i => C.addDays(ws, i)), v = ks.map(k => C.counted(S, S.days[k])), past = v.filter((x, i) => x != null && ks[i] < t);
   const avg = past.length ? past.reduce((a, b) => a + b, 0) / past.length : 0, max = Math.max(60, avg, ...v.map(x => x || 0)) * 1.04, sums = {};
   for (const k of ks) for (const [a, m] of Object.entries(S.days[k]?.apps || {})) sums[a] = C.val(sums, a) + m;
   const back = ks.reduce((n, k) => n + Object.values(S.days[k]?.backs || {}).reduce((a, b) => a + b, 0), 0), name = weekAt === 0 ? 'This week' : `${date(ws)} to ${date(ks[6])}`;
@@ -242,7 +242,7 @@ function tickSession() {
 
 function beginSetup() {
   const on = S.intentions.filter(i => !i.paused).sort((a, b) => (a.kind === 'minutes') - (b.kind === 'minutes')), first = on.find(i => i.kind === 'opens');
-  const full = Object.entries(S.days).filter(([k, d]) => k < today() && d.apps).slice(-7).map(([, d]) => C.total(d)), avg = full.reduce((a, b) => a + b, 0) / full.length;
+  const full = Object.entries(S.days).filter(([k, d]) => k < today() && d.apps).slice(-7).map(([, d]) => C.counted(S, d)), avg = full.reduce((a, b) => a + b, 0) / full.length;
   setup = {
     at: 'welcome', apps: on.length ? on.map(i => i.app) : ['TikTok', 'YouTube', 'Instagram'], skip: {}, spend: full.length ? Math.max(30, Math.round(avg / 30) * 30) : 300, goal: S.settings.goal,
     time: '', start: '22:00', end: '05:00', days: [...EVERY], beast: false, sid: uid(),
@@ -539,7 +539,7 @@ function settings() {
     <h3>App intentions</h3><div class="list ic">${S.intentions.map(i => `<button class="row" data-a="intention" data-v="${e(i.id)}">${tile(i.app)}<span class="g">${e(i.app)}<span class="sub">${i.paused ? 'Paused' : i.kind === 'opens' ? `${plural(i.opens, 'open')}, ${dur(i.minutes)} each` : `${dur(i.minutes)} a day`}${i.next ? (i.next.remove ? ', ends tonight' : ', changes tomorrow') : ''}</span></span>${CH}</button>`).join('')}<button class="row" data-a="intention" data-v="new"><span class="link" style="justify-content:start">Add intention</span></button></div>
     <h3>Block lists</h3><div class="list">${S.lists.map(l => row(l.name, l.url ? 'Foqos linked' : 'No Foqos link', 'list', l.id)).join('')}<button class="row" data-a="list" data-v="new"><span class="link" style="justify-content:start">Add block list</span></button></div>
     <h3>Connections</h3><div class="list">${row('Shortcuts setup', '', 'shortcuts')}${row('Last sync', S.sync.at ? when(S.sync.at) : 'None yet', 'sync')}${row('Private key help', '', 'key-help')}</div>
-    <h3>More</h3><div class="list">${row('Accountability partner', S.partner.name || 'None', 'partner')}${row('App icons', '', 'icons')}${row('Time zone', S.settings.tz.split('/').pop().replace(/_/g, ' '), 'tz')}${row('Run setup again', '', 'again')}${row('Show the tour', '', 'tour')}</div>${sample ? '<p class="note">This is sample data. Reloading the page resets it.</p>' : ''}`,
+    <h3>More</h3><div class="list">${row('Accountability partner', S.partner.name || 'None', 'partner')}${row('Doesn\'t count', C.skipped(S).join(', ') || 'None', 'not-counted')}${row('App icons', '', 'icons')}${row('Time zone', S.settings.tz.split('/').pop().replace(/_/g, ' '), 'tz')}${row('Run setup again', '', 'again')}${row('Show the tour', '', 'tour')}</div>${sample ? '<p class="note">This is sample data. Reloading the page resets it.</p>' : ''}`,
   });
 }
 function partner() {
@@ -573,6 +573,12 @@ function lastSync() {
   });
 }
 const keyHelp = () => openSheet({ title: 'Private key', body: () => `<div class="card" style="line-height:1.45"><p>Your key is the APP_KEY value in your Vercel project, under Settings, then Environment Variables. The app never shows it.</p></div><div class="card" style="line-height:1.45"><p>Safari and the Home Screen app keep separate logins. Sign in to both, because the pause screen opens in Safari.</p></div><div class="card" style="line-height:1.45"><p>To change it, set a new APP_KEY in Vercel and redeploy. Every browser is signed out, and your shortcuts need the new value too.</p></div>` });
+// e.g. " Books (20min) isn't counted."
+const skipNote = d => { const x = C.skipped(S).filter(a => C.val(d?.apps, a) > 0); return x.length ? ` ${x.map(a => `${e(a)} (${dur(d.apps[a])})`).join(' and ')} ${x.length > 1 ? 'aren\'t' : 'isn\'t'} counted.` : ''; };
+const skipSheet = () => openSheet({ title: 'Doesn\'t count', body: () => {
+  const on = C.skipped(S), seen = [...new Set([...on, 'Books', 'Kindle', ...Object.values(S.days).slice(-14).flatMap(d => Object.keys(d.apps || {}))])].sort((a, b) => (on.includes(b) - on.includes(a)) || a.localeCompare(b));
+  return `<p class="note" style="margin-top:.4rem">Time in these apps is left out of your screen time and daily goal, so you can see the time you'd rather cut. It still shows in Most Used.</p><div class="list ic">${seen.map(a => `<label class="row">${tile(a)}<span class="g">${e(a)}</span><input type="checkbox" class="sw" role="switch" aria-label="Don't count ${e(a)}" data-c="skip-app" value="${e(a)}"${on.includes(a) ? ' checked' : ''}></label>`).join('')}</div>`;
+} });
 const icons = () => openSheet({ title: 'App icons', body: () => `<p class="note" style="margin-top:.4rem">Icons come from the App Store. If one is missing or wrong, use your own picture.</p><div class="list ic">${[...new Set([...S.intentions.map(i => i.app), ...Object.keys(S.days[today()].apps || {}), ...Object.keys(S.icons)])].map(a => `<div class="row">${tile(a)}<span class="g">${e(a)}</span>${C.val(S.icons, a) ? `<button class="link red" data-a="icon-off" data-v="${e(a)}">Remove</button>` : `<label class="link" style="cursor:pointer">Choose<input type="file" accept="image/*" data-c="icon" data-v="${e(a)}" style="position:absolute;opacity:0;width:1px;height:1px"></label>`}</div>`).join('')}</div>` });
 async function setIcon(app, file) {
   try {
@@ -659,7 +665,7 @@ async function refresh() {
 
 const toggle = (arr, v) => { const i = arr.indexOf(v); if (i < 0) arr.push(v); else arr.splice(i, 1); return arr; };
 const A = {
-  tab(v) { tab = v; if (v === 'usage') weekAt = 0; render(); scrollTo(0, 0); }, mode(v) { mode = v; weekAt = 0; more = false; render(); }, 'by-cat'() { byCat = !byCat; more = false; render(); }, more() { more = true; render(); }, app: appSheet, cat: catSheet, relimit: k => { act({ type: 'day.relimit', day: k }); drawSheet(); toast(C.judge(S, k, now()).status === 'kept' ? 'Updated. That day counts as kept.' : 'Updated, but you still went over that day.'); }, 'limit-app': a => editIntention(null, a), week(v) { weekAt = Math.min(0, weekAt + +v); render(); },
+  tab(v) { tab = v; if (v === 'usage') weekAt = 0; render(); scrollTo(0, 0); }, mode(v) { mode = v; weekAt = 0; more = false; render(); }, 'by-cat'() { byCat = !byCat; more = false; render(); }, more() { more = true; render(); }, app: appSheet, cat: catSheet, 'not-counted': skipSheet, relimit: k => { act({ type: 'day.relimit', day: k }); drawSheet(); toast(C.judge(S, k, now()).status === 'kept' ? 'Updated. That day counts as kept.' : 'Updated, but you still went over that day.'); }, 'limit-app': a => editIntention(null, a), week(v) { weekAt = Math.min(0, weekAt + +v); render(); },
   day: v => daySheet(v), close: closeSheet, save: () => sheets.at(-1)?.save?.(), settings, rewards, reward: editReward, tip, partner, shortcuts, automation, sync: lastSync, 'key-help': keyHelp, icons, 'try-pause': tryPause, goal: settings,
   review() { daySheet(C.addDays(today(), -1), 'Yesterday\'s review'); if (!S.days[today()].q.review) act({ type: 'quest', quest: 'review' }); },
   'to-block'() { $('.block').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); $('.block .big').focus({ preventScroll: true }); },
@@ -693,7 +699,7 @@ const F = {
   'schedule-on': (v, x) => act({ type: 'schedule.save', value: { ...S.schedules.find(s => s.id === x.dataset.v), on: x.checked } }),
   goal: v => act({ type: 'goal', value: +v }), wait: v => act({ type: 'wait', value: +v }), icon: (v, x) => x.files[0] && setIcon(x.dataset.v, x.files[0]),
   'd-app'(v) { if (v === '+') { draft.other = true; draft.app = ''; draft.link = ''; } else { draft.app = v; draft.link = LINKS[v] || ''; } drawSheet(); if (v === '+') $('[data-f=app]', sheet).focus(); },
-  'd-opens'(v) { draft.opens = +v; drawSheet(); }, 'd-min'(v) { draft.minutes = +v; drawSheet(); }, 'd-active'(v, x) { draft.paused = !x.checked; drawSheet(); }, 'd-beast'(v, x) { draft.beast = x.checked; drawSheet(); },
+  'skip-app'(a, x) { const on = C.skipped(S).filter(y => y !== a); act({ type: 'skip', value: x.checked ? [...on, a] : on }); render(true); }, 'd-opens'(v) { draft.opens = +v; drawSheet(); }, 'd-min'(v) { draft.minutes = +v; drawSheet(); }, 'd-active'(v, x) { draft.paused = !x.checked; drawSheet(); }, 'd-beast'(v, x) { draft.beast = x.checked; drawSheet(); },
   'd-start'(v) { if (v) draft.start = v; drawSheet(); }, 'd-end'(v) { if (v) draft.end = v; drawSheet(); }, 'd-list'(v) { draft.listId = v; },
   'su-start': v => { if (v && v !== setup.end) setup.start = v; render(); }, 'su-end': v => { if (v && v !== setup.start) setup.end = v; render(); }, 'su-reason': v => { setup.reason = v; }, 'su-beast': (v, x) => { setup.beast = x.checked; render(); }, 'su-opens': v => { setup.opens = +v; render(); }, 'su-min': v => { setup.minutes = +v; render(); }, 'su-goal': v => { setup.goal = +v; render(); }, 'su-spend': v => { setup.spend = +v; render(); }, 'su-limit': (v, x) => { setup.limits[x.dataset.v] = +v; },
 };

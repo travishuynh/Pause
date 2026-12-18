@@ -108,6 +108,9 @@ const planFor = (s, k) => s.intentions
 
 export const cap = i => (i.kind === 'opens' ? i.opens * i.minutes : i.minutes);
 export const total = d => (!d || !d.apps ? null : d.t ?? Object.values(d.apps).reduce((a, b) => a + b, 0));
+// Apps like Books don't count toward screen time or the daily goal. Starts with Books.
+export const skipped = s => (Array.isArray(s.settings.skip) ? s.settings.skip : ['Books']);
+export const counted = (s, d) => { const t = total(d); return t == null ? null : Math.max(0, t - skipped(s).reduce((n, a) => n + val(d.apps, a), 0)); };
 
 // Brings the state up to now: finishes sessions, closes past days, starts changes that were due.
 export function roll(s, now) {
@@ -130,7 +133,7 @@ export function roll(s, now) {
     if (k < old && d.apps && d.t == null) {
       d.t = total(d);
       const keep = {};
-      for (const i of d.plan || []) if (own(d.apps, i.app)) keep[i.app] = d.apps[i.app];
+      for (const a of [...(d.plan || []).map(i => i.app), ...skipped(s)]) if (own(d.apps, a)) keep[a] = d.apps[a];
       d.apps = keep; d.sites = {};
     }
   }
@@ -159,7 +162,7 @@ export function judge(s, k, now) {
   if (k === t) status = 'today';
   else if (items.length) status = broken ? 'missed' : d?.apps ? 'kept' : 'missing';
   else if (k >= s.created && k < t && !d?.apps) status = 'missing';
-  return { status, items, broken, total: total(d), goal: k === t ? s.settings.goal : d?.goal ?? null, blocked: blockedOn(s, k, now), at: d?.at || 0 };
+  return { status, items, broken, total: counted(s, d), goal: k === t ? s.settings.goal : d?.goal ?? null, blocked: blockedOn(s, k, now), at: d?.at || 0 };
 }
 
 export function streak(s, now) {
@@ -229,7 +232,7 @@ export function dayXp(s, k, now) {
   let x = (d.sx || 0) + Math.min(3, backs) * 5 + (d.q?.review && d.q?.tip && d.q?.session ? 10 : 0);
   if (k < todayOf(s, now) && d.apps) {
     x += judge(s, k, now).items.filter(i => i.kept).length * 10;
-    if (d.goal && total(d) <= d.goal) x += 10;
+    if (d.goal && counted(s, d) <= d.goal) x += 10;
   }
   return x;
 }
@@ -408,6 +411,7 @@ export function apply(s, a, now) {
       d.plan = d.plan.map(p => { const i = s.intentions.find(x => x.app === p.app); return i ? { ...p, kind: i.kind, opens: i.opens, minutes: i.minutes } : p; });
       break;
     }
+    case 'skip': s.settings.skip = names(a.value).slice(0, 30); break;
     case 'wait': s.settings.wait = clamp(a.value, 0, 60, 5); break;
     case 'tz': if (validTz(a.value)) { s.settings.tz = a.value; const n = todayOf(s, now); if (n < s.last) s.last = n; if (s.created > n) s.created = n; roll(s, now); } break;
     case 'partner': s.partner = { name: str(a.name, 40), phone: str(a.phone, 24).replace(/[^\d+]/g, '') }; break;
