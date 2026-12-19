@@ -154,7 +154,7 @@ export function judge(s, k, now) {
   const t = todayOf(s, now), d = s.days[k];
   const plan = k === t ? planFor(s, k) : d?.plan || [];
   const items = plan.map(i => {
-    const usedOpens = val(d?.opens, i.app), usedMinutes = val(d?.apps, i.app), max = cap(i);
+    const usedOpens = usedOf(i, d), usedMinutes = val(d?.apps, i.app), max = cap(i);
     return { ...i, usedOpens, usedMinutes, max, kept: usedMinutes <= max && (i.kind !== 'opens' || usedOpens <= i.opens) };
   });
   const broken = items.some(i => !i.kept);
@@ -273,17 +273,15 @@ export function setInfo(s, found, now) {
 
 const pausing = (s, app, now) => s.intentions.find(i => same(i.app, app) && i.kind === 'opens' && !i.paused && i.days.includes(weekday(todayOf(s, now))));
 
-// Staying past the minutes uses more opens: 12 minutes on a 5 minute open uses 3. One extra
-// minute is free, because Screen Time rounds. It can use up your opens but never push you past
-// them, so only tapping through breaks the day.
-function overtime(s, d, now) {
-  for (const [app, m] of Object.entries(d.marks || {})) {
-    const i = s.intentions.find(x => x.app === app && x.kind === 'opens'), min = val(d.apps, app);
-    if (!i) continue;
-    if (m.base == null || now - m.at < 6e4) { m.base = min; continue; } // numbers from before this visit
-    const extra = Math.min(Math.ceil((min - m.base - 1) / i.minutes) - 1, i.opens - val(d.opens, app) + m.extra);
-    if (extra > m.extra) { d.opens[app] = val(d.opens, app) + extra - m.extra; m.extra = extra; }
-  }
+// Opens are counted two ways and the bigger one wins: the times you tapped through, and your
+// total minutes split into opens. So 21 minutes on 10 minute opens counts as 3, however the time
+// was spread. Short visits make up for long ones. One minute is free, because Screen Time rounds.
+// Time alone never pushes you past your opens, so only tapping through breaks the day.
+export const byTime = (i, d) => (i.kind === 'opens' && d?.apps ? Math.min(i.opens, Math.ceil(Math.max(0, val(d.apps, i.app) - 1) / i.minutes)) : 0);
+export const usedOf = (i, d) => Math.max(val(d?.opens, i.app), byTime(i, d));
+// The old way added extra opens for each long visit. Take those back out, so they aren't counted twice.
+function unmark(d) {
+  for (const [app, m] of Object.entries(d?.marks || {})) if (m.extra > 0) { d.opens[app] = Math.max(0, val(d.opens, app) - m.extra); m.extra = 0; }
 }
 // Why an app is let through. No app names, so it's safe to put in a log.
 export function whyGo(s, app, now) {
@@ -296,6 +294,7 @@ export function whyGo(s, app, now) {
 }
 export function open(s, app, activity, now) {
   roll(s, now);
+  unmark(s.days[todayOf(s, now)]);
   app = appName(app);
   if (activity != null && activity !== '') sync(s, activity, null, now);
   const i = pausing(s, app, now);
@@ -306,11 +305,12 @@ export function open(s, app, activity, now) {
 }
 export function pauseInfo(s, app, now) {
   roll(s, now);
+  unmark(s.days[todayOf(s, now)]);
   const i = pausing(s, appName(app), now);
   if (!i) return { app: appName(app), none: true, wait: s.settings.wait };
-  const d = s.days[todayOf(s, now)], m = own(d.marks, i.app) ? d.marks[i.app] : null, list = s.active && s.lists.find(l => l.id === s.active.listId);
+  const d = s.days[todayOf(s, now)], list = s.active && s.lists.find(l => l.id === s.active.listId);
   return {
-    app: i.app, used: val(d.opens, i.app), limit: i.opens, each: i.minutes, last: m?.extra ? { minutes: val(d.apps, i.app) - m.base, opens: m.extra + 1 } : null, minutes: d.apps ? val(d.apps, i.app) : null, max: cap(i),
+    app: i.app, used: usedOf(i, d), limit: i.opens, each: i.minutes, last: byTime(i, d) > val(d.opens, i.app) ? { minutes: val(d.apps, i.app), opens: byTime(i, d) } : null, minutes: d.apps ? val(d.apps, i.app) : null, max: cap(i),
     at: d.at, wait: s.settings.wait, link: i.link || '', reason: i.reason || '', streak: streak(s, now), broken: judge(s, todayOf(s, now), now).broken, icon: iconOf(s, i.app),
     session: list?.apps.some(a => same(a, i.app)) ? { end: s.active.end, beast: s.active.beast } : null,
   };
@@ -330,7 +330,6 @@ export function sync(s, text, k, now) {
       d.apps[name] = Math.max(val(d.apps, name), min); // a late sync can never lower a day
     }
     d.at = Math.max(d.at, now);
-    if (k === t) overtime(s, d, now);
   }
   for (const [name, min] of Object.entries(r.sites)) d.sites[name] = Math.max(val(d.sites, name), min);
   s.sync = { raw: r.raw, at: now, unread: r.unread, date: k, count: n };
@@ -356,6 +355,7 @@ export function looser(a, b) {
 export function apply(s, a, now) {
   roll(s, now);
   const t = todayOf(s, now), tomorrow = addDays(t, 1), d = s.days[t];
+  unmark(d);
   switch (a.type) {
     case 'refresh': break;
     case 'onboarded': s.settings.onboarded = !!a.value; break;

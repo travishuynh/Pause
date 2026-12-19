@@ -27,8 +27,8 @@ test('open replies with exactly PAUSE or GO, and the choice is saved', async () 
   const r = await post('open', { app: 'TikTok', activity: 'TikTok (37m)\nhuh' });
   assert.equal(await r.text(), 'PAUSE'); assert.match(r.headers.get('content-type'), /text\/plain/);
   const info = await (await fetch(base + 'pause?app=TikTok', { headers: key })).json();
-  assert.equal(info.minutes, 37); assert.equal(info.used, 0);
-  assert.equal((await (await post('pause', { app: 'TikTok', choice: 'continue' })).json()).used, 1);
+  assert.equal(info.minutes, 37); assert.equal(info.used, 4, '37 minutes counts as 4 opens');
+  assert.equal((await (await post('pause', { app: 'TikTok', choice: 'continue' })).json()).used, 4);
   assert.equal(await (await post('open', { app: 'TikTok', activity: '' })).text(), 'GO');
   assert.equal(await (await post('open', { app: 'Maps' })).text(), 'GO');
   const s = await (await fetch(base + 'state', { headers: key })).json();
