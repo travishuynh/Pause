@@ -202,8 +202,8 @@ test('apps that do not count are left out of totals and the goal', () => {
 });
 
 test('calls do not count, and can be counted again', () => {
-  const s = start('2026-12-15'), n = T('2026-12-16', '10:00'); c.roll(s, n); c.sync(s, 'FaceTime (50m)\nPhone (10m)\nTikTok (5m)', null, n);
+  const s = start('2026-12-15'), n = T('2026-12-16', '10:00'); c.roll(s, n); c.sync(s, 'FaceTime (50m)\nPhone (10m)\nInCallService (2h 31m)\nTikTok (5m)', null, n);
   assert.equal(c.counted(s, s.days['2026-12-16']), 5);
-  s.settings.skip = ['Books']; delete s.settings.calls; c.roll(s, n); assert.deepEqual(s.settings.skip, ['Books', 'FaceTime', 'Phone'], 'added once to an older list');
+  s.settings.skip = ['Books', 'FaceTime', 'Phone']; s.settings.calls = true; c.roll(s, n); assert.deepEqual(s.settings.skip, ['Books', 'FaceTime', 'Phone', 'InCallService'], 'added once to an older list');
   c.apply(s, { type: 'skip', value: ['Books'] }, n); c.roll(s, n); assert.deepEqual(s.settings.skip, ['Books'], 'stays off once turned off');
 });

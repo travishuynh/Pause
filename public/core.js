@@ -109,7 +109,8 @@ const planFor = (s, k) => s.intentions
 export const cap = i => (i.kind === 'opens' ? i.opens * i.minutes : i.minutes);
 export const total = d => (!d || !d.apps ? null : d.t ?? Object.values(d.apps).reduce((a, b) => a + b, 0));
 // Apps like Books don't count toward screen time or the daily goal. Starts with reading and calls.
-const CALLS = ['FaceTime', 'Phone'];
+// InCallService is the iPhone's own call screen, used for phone, FaceTime and many in-app calls.
+const CALLS = ['FaceTime', 'Phone', 'InCallService'];
 export const skipped = s => (Array.isArray(s.settings.skip) ? s.settings.skip : ['Books', ...CALLS]);
 export const counted = (s, d) => { const t = total(d); return t == null ? null : Math.max(0, t - skipped(s).reduce((n, a) => n + val(d.apps, a), 0)); };
 
@@ -126,7 +127,7 @@ export function roll(s, now) {
   }
   day(s, t);
   // Calls were added to the list later. Add them once to a list saved before that, so they can still be turned back on.
-  if (Array.isArray(s.settings.skip) && !s.settings.calls) { s.settings.skip = [...new Set([...s.settings.skip, ...CALLS])]; s.settings.calls = true; }
+  if (Array.isArray(s.settings.skip) && s.settings.calls !== 2) { s.settings.skip = [...new Set([...s.settings.skip, ...CALLS])]; s.settings.calls = 2; }
   for (const i of s.intentions) if (i.next?.set && !looser(i, i.next.set)) { Object.assign(i, i.next.set); delete i.next; }
   for (const [a, p] of Object.entries(s.passes)) if (p.until <= now) delete s.passes[a];
   for (const [a, p] of Object.entries(s.pending)) if (p < now - 15 * 6e4) delete s.pending[a];
@@ -250,7 +251,7 @@ export const weekXp = (s, ws, now) => [0, 1, 2, 3, 4, 5, 6].reduce((a, i) => a +
 // App Store genre decides, and the first list covers apps where the two differ.
 export const CATEGORIES = ['Social', 'Entertainment', 'Games', 'Creativity', 'Education', 'Health & Fitness', 'Information & Reading', 'Productivity & Finance', 'Shopping & Food', 'Travel', 'Utilities', 'Other'];
 const KNOWN = {
-  Social: 'tiktok,instagram,snapchat,facebook,threads,x,discord,messages,whatsapp,messenger,telegram,signal,pinterest,bereal,linkedin,phone,facetime,wechat,bluesky',
+  Social: 'tiktok,instagram,snapchat,facebook,threads,x,discord,messages,whatsapp,messenger,telegram,signal,pinterest,bereal,linkedin,phone,facetime,incallservice,wechat,bluesky',
   Entertainment: 'youtube,netflix,twitch,spotify,music,podcasts,tv,disney+,prime video,crave,youtube music,photo booth',
   Creativity: 'photos,camera,capcut',
   'Information & Reading': 'reddit,books,news,substack,medium,wikipedia',
@@ -414,7 +415,7 @@ export function apply(s, a, now) {
       d.plan = d.plan.map(p => { const i = s.intentions.find(x => x.app === p.app); return i ? { ...p, kind: i.kind, opens: i.opens, minutes: i.minutes } : p; });
       break;
     }
-    case 'skip': s.settings.skip = names(a.value).slice(0, 30); s.settings.calls = true; break;
+    case 'skip': s.settings.skip = names(a.value).slice(0, 30); s.settings.calls = 2; break;
     case 'wait': s.settings.wait = clamp(a.value, 0, 60, 5); break;
     case 'tz': if (validTz(a.value)) { s.settings.tz = a.value; const n = todayOf(s, now); if (n < s.last) s.last = n; if (s.created > n) s.created = n; roll(s, now); } break;
     case 'partner': s.partner = { name: str(a.name, 40), phone: str(a.phone, 24).replace(/[^\d+]/g, '') }; break;
