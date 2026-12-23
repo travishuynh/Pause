@@ -104,7 +104,7 @@ export const todayOf = (s, now) => dateKey(now, s.settings.tz);
 
 const planFor = (s, k) => s.intentions
   .filter(i => i.since <= k && !i.paused && i.days.includes(weekday(k)))
-  .map(({ app, kind, opens, minutes }) => ({ app, kind, opens, minutes }));
+  .map(({ app, kind, opens, minutes, untimed }) => ({ app, kind, opens, minutes, ...(untimed && kind === 'opens' ? { untimed: true } : {}) }));
 
 export const cap = i => (i.kind === 'opens' ? i.opens * i.minutes : i.minutes);
 export const total = d => (!d || !d.apps ? null : d.t ?? Object.values(d.apps).reduce((a, b) => a + b, 0));
@@ -159,7 +159,7 @@ export function judge(s, k, now) {
   const plan = k === t ? planFor(s, k) : d?.plan || [];
   const items = plan.map(i => {
     const usedOpens = usedOf(i, d), usedMinutes = val(d?.apps, i.app), max = cap(i);
-    return { ...i, usedOpens, usedMinutes, max, kept: usedMinutes <= max && (i.kind !== 'opens' || usedOpens <= i.opens) };
+    return { ...i, usedOpens, usedMinutes, max, kept: i.kind === 'opens' && i.untimed ? usedOpens <= i.opens : usedMinutes <= max && (i.kind !== 'opens' || usedOpens <= i.opens) };
   });
   const broken = items.some(i => !i.kept);
   let status = 'none';
@@ -281,7 +281,8 @@ const pausing = (s, app, now) => s.intentions.find(i => same(i.app, app) && i.ki
 // total minutes split into opens. So 21 minutes on 10 minute opens counts as 3, however the time
 // was spread. Short visits make up for long ones. One minute is free, because Screen Time rounds.
 // Time alone never pushes you past your opens, so only tapping through breaks the day.
-export const byTime = (i, d) => (i.kind === 'opens' && d?.apps ? Math.min(i.opens, Math.ceil(Math.max(0, val(d.apps, i.app) - 1) / i.minutes)) : 0);
+// With "count time" off, only taps count.
+export const byTime = (i, d) => (i.kind === 'opens' && !i.untimed && d?.apps ? Math.min(i.opens, Math.ceil(Math.max(0, val(d.apps, i.app) - 1) / i.minutes)) : 0);
 export const usedOf = (i, d) => Math.max(val(d?.opens, i.app), byTime(i, d));
 // The old way added extra opens for each long visit. Take those back out, so they aren't counted twice.
 function unmark(d) {
@@ -351,7 +352,8 @@ export const foqosLink = v => { const u = str(v, 200); return /^https:\/\/(www\.
 export const appLink = v => { const u = str(v, 200); return /^(?!javascript:|data:|vbscript:|file:|blob:)[a-z][a-z0-9+.-]*:\/\/\S*$/i.test(u) ? u : ''; };
 
 // Any part that gets easier makes the whole change wait until tomorrow.
-// Going from daily time to opens adds a pause screen, so it never has to wait.
+// Going from daily time to opens adds a pause screen, so it never has to wait. Turning off
+// "count time too" doesn't either, since your taps are still capped.
 export function looser(a, b) {
   return (cap(b) > cap(a) && !(a.kind !== 'opens' && b.kind === 'opens')) || (a.kind === 'opens' && b.kind !== 'opens') || a.days.some(d => !b.days.includes(d)) || (!a.paused && b.paused) || a.app !== b.app;
 }
@@ -382,7 +384,7 @@ export function apply(s, a, now) {
       const x = a.value || {}, set = {
         app: appName(x.app), kind: x.kind === 'minutes' ? 'minutes' : 'opens',
         opens: clamp(x.opens, 1, 100, 10), minutes: clamp(x.minutes, 1, 1440, 10),
-        days: days(x.days), paused: !!x.paused, link: appLink(x.link), reason: str(x.reason, 120),
+        days: days(x.days), paused: !!x.paused, link: appLink(x.link), reason: str(x.reason, 120), untimed: x.kind !== 'minutes' && !!x.untimed,
       };
       if (!set.app || !set.days.length) break;
       if (s.intentions.some(i => i.id !== x.id && same(i.app, set.app))) break; // one per app
@@ -412,7 +414,7 @@ export function apply(s, a, now) {
     case 'day.relimit': {
       const k = str(a.day, 10), d = s.days[k];
       if (!d?.plan || k >= t || k < addDays(t, -7)) break;
-      d.plan = d.plan.map(p => { const i = s.intentions.find(x => x.app === p.app); return i ? { ...p, kind: i.kind, opens: i.opens, minutes: i.minutes } : p; });
+      d.plan = d.plan.map(p => { const i = s.intentions.find(x => x.app === p.app); return i ? { ...p, kind: i.kind, opens: i.opens, minutes: i.minutes, untimed: !!i.untimed } : p; });
       break;
     }
     case 'skip': s.settings.skip = names(a.value).slice(0, 30); s.settings.calls = 2; break;

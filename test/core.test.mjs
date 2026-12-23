@@ -207,3 +207,14 @@ test('calls do not count, and can be counted again', () => {
   s.settings.skip = ['Books', 'FaceTime', 'Phone']; s.settings.calls = true; c.roll(s, n); assert.deepEqual(s.settings.skip, ['Books', 'FaceTime', 'Phone', 'InCallService'], 'added once to an older list');
   c.apply(s, { type: 'skip', value: ['Books'] }, n); c.roll(s, n); assert.deepEqual(s.settings.skip, ['Books'], 'stays off once turned off');
 });
+
+test('an opens limit can count taps only', () => {
+  const s = start('2026-12-10'), k = '2026-12-16'; let n = T(k, '10:00');
+  c.apply(s, { type: 'intention.save', value: { ...tik, app: 'X', opens: 3, minutes: 5, untimed: true } }, T('2026-12-10', '10:00'));
+  c.roll(s, n); c.sync(s, 'X (90m)', null, n);
+  assert.equal(c.pauseInfo(s, 'X', n).used, 0, 'time does not use opens'); assert.equal(c.judge(s, k, n).broken, false, '90 minutes is fine');
+  for (let j = 0; j < 4; j++) { c.open(s, 'X', '', n); c.apply(s, { type: 'continue', app: 'X' }, n); n += 10 * 6e4; }
+  assert.equal(c.judge(s, k, n).broken, true, 'the 4th tap breaks it');
+  const z = start('2026-12-10'); c.apply(z, { type: 'intention.save', value: { ...tik, opens: 3, minutes: 5 } }, T('2026-12-10', '10:00'));
+  c.apply(z, { type: 'intention.save', value: { ...tik, opens: 3, minutes: 5, untimed: true } }, T(k, '10:00')); assert.equal(z.intentions[0].next, undefined, 'turning off time starts now'); assert.equal(z.intentions[0].untimed, true);
+});
