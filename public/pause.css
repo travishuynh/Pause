@@ -6,7 +6,7 @@
 .p-tile img{width:100%;height:100%;object-fit:cover}
 .pause h1{font-size:2.35rem;line-height:1.1;font-weight:700;letter-spacing:-.015em;margin:0 0 .7rem;outline:0;text-wrap:balance}
 .pause p{font-size:1.29rem;line-height:1.35;color:var(--p2);margin:0}
-#p-r{margin-top:1.9rem;color:var(--pt);font-weight:600;overflow-wrap:anywhere}#p-k{display:flex;align-items:center;gap:.4rem;margin-top:1rem;font-size:1.06rem;font-weight:600;color:var(--pf)}#p-r:empty,#p-k:empty,#p-n:empty{display:none}
+#p-r{margin-top:1.9rem;font-size:1.29rem;line-height:1.35;color:var(--pt);font-weight:600;overflow-wrap:anywhere}#p-r.many{font-size:1.06rem;line-height:1.38;font-weight:500}#p-r ol{margin:0;padding-left:1.35rem;list-style:decimal outside}#p-r li+li{margin-top:.6rem}#p-r li::marker{color:var(--p2);font-weight:600}#p-k{display:flex;align-items:center;gap:.4rem;margin-top:1rem;font-size:1.06rem;font-weight:600;color:var(--pf)}#p-r:empty,#p-k:empty,#p-n:empty{display:none}
 #p-n{margin-top:1rem;font-size:1rem;color:var(--pt)}#p-n.over{color:var(--pr);font-weight:600}
 .p-dots{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:1.9rem}
 .p-dots i{width:1.3rem;height:1.3rem;border-radius:50%;background:var(--pd)}.p-dots .on{background:var(--pi)}.p-dots .now{background:none;box-shadow:inset 0 0 0 .2rem var(--pi)}

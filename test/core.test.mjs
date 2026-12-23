@@ -218,3 +218,9 @@ test('an opens limit can count taps only', () => {
   const z = start('2026-12-10'); c.apply(z, { type: 'intention.save', value: { ...tik, opens: 3, minutes: 5 } }, T('2026-12-10', '10:00'));
   c.apply(z, { type: 'intention.save', value: { ...tik, opens: 3, minutes: 5, untimed: true } }, T(k, '10:00')); assert.equal(z.intentions[0].next, undefined, 'turning off time starts now'); assert.equal(z.intentions[0].untimed, true);
 });
+
+test('a reminder keeps one reason per line', () => {
+  const s = start('2026-12-15'), n = T('2026-12-16', '10:00');
+  c.apply(s, { type: 'intention.save', value: { ...tik, reason: '1. One  thing\r\n\n2. Another\t thing\n' + 'x'.repeat(900) } }, n);
+  const r = s.intentions[0].reason; assert.equal(r.split('\n').slice(0, 2).join('|'), '1. One thing|2. Another thing'); assert.ok(r.length <= 800);
+});

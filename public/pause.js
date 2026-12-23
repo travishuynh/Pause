@@ -11,7 +11,7 @@ export function mountPause(root, { app, load, choose, leave, follow = true, prac
   const started = Date.now();
   let info = null, busy = false, timer;
   root.className = 'pause';
-  root.innerHTML = `<div class="p-top"><span class="p-tile" aria-hidden="true">${esc(app[0] || '?')}</span><h1 id="p-h">You opened ${esc(app)}</h1><p id="p-s" aria-live="polite">Getting today's numbers</p><div id="p-o"></div><p id="p-r"></p><p id="p-k"></p><p id="p-n"></p></div>
+  root.innerHTML = `<div class="p-top"><span class="p-tile" aria-hidden="true">${esc(app[0] || '?')}</span><h1 id="p-h">You opened ${esc(app)}</h1><p id="p-s" aria-live="polite">Getting today's numbers</p><div id="p-o"></div><div id="p-r"></div><p id="p-k"></p><p id="p-n"></p></div>
 <div class="p-btns"><button class="p-main" id="p-no">Not now</button><button class="p-alt" id="p-go" disabled>Open ${esc(app)}</button></div>`;
   const $ = i => root.querySelector('#' + i);
   const stop = () => clearInterval(timer);
@@ -37,7 +37,10 @@ export function mountPause(root, { app, load, choose, leave, follow = true, prac
     if (info.limit <= 20) {
       $('p-o').innerHTML = `<div class="p-dots" role="img" aria-label="${info.used} of ${info.limit} opens used">${Array.from({ length: info.limit }, (_, i) => `<i class="${i < info.used ? 'on' : i === info.used ? 'now' : ''}"></i>`).join('')}</div>`;
     }
-    $('p-r').textContent = info.reason || '';
+    // One reason per line shows as a numbered list. Numbers you typed are left off, so they aren't doubled.
+    const r = $('p-r'), rs = String(info.reason || '').split('\n').filter(Boolean);
+    r.replaceChildren(); r.className = rs.length > 1 ? 'many' : '';
+    if (rs.length > 1) { const ol = document.createElement('ol'); for (const x of rs) { const li = document.createElement('li'); li.textContent = x.replace(/^\s*(\d+[.)]|[-•*])\s*/, ''); ol.append(li); } r.append(ol); } else r.textContent = rs[0] || '';
     const days = info.streak;
     $('p-k').innerHTML = info.broken ? '' : `${FLAME}<span>${days ? `${days} day streak` : 'Your streak starts today'}</span>`;
     const s = info.session;

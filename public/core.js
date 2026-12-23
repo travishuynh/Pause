@@ -7,6 +7,8 @@ const BAD = new Set(['__proto__', 'constructor', 'prototype', 'toString', 'value
 const own = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
 export const val = (o, k) => (own(o, k) ? o[k] : 0);
 const clamp = (n, lo, hi, or) => { n = Math.round(Number(n)); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : or; };
+// Like str, but keeps one line per reason, up to 10 lines.
+const lines = (v, n) => String(v ?? '').replace(/\r/g, '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').split('\n').map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, 10).join('\n').slice(0, n);
 const str = (v, n = 60) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 export const appName = v => { const s = str(v); return BAD.has(s) ? '' : s; };
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -384,7 +386,7 @@ export function apply(s, a, now) {
       const x = a.value || {}, set = {
         app: appName(x.app), kind: x.kind === 'minutes' ? 'minutes' : 'opens',
         opens: clamp(x.opens, 1, 100, 10), minutes: clamp(x.minutes, 1, 1440, 10),
-        days: days(x.days), paused: !!x.paused, link: appLink(x.link), reason: str(x.reason, 120), untimed: x.kind !== 'minutes' && !!x.untimed,
+        days: days(x.days), paused: !!x.paused, link: appLink(x.link), reason: lines(x.reason, 800), untimed: x.kind !== 'minutes' && !!x.untimed,
       };
       if (!set.app || !set.days.length) break;
       if (s.intentions.some(i => i.id !== x.id && same(i.app, set.app))) break; // one per app
