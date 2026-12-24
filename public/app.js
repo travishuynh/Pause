@@ -495,8 +495,8 @@ function editList(id) {
   });
 }
 function relimitFoot(k) {
-      const j = C.judge(S, k, now()), cur = j.items.filter(i => !i.kept && S.intentions.some(x => x.app === i.app && (x.kind !== i.kind || x.opens !== i.opens || x.minutes !== i.minutes || !!x.untimed !== !!i.untimed)));
-      return j.status === 'missed' && k >= C.addDays(today(), -7) && cur.length ? `<p class="note">${cur.map(i => `${e(i.app)} had ${i.kind === 'opens' ? `${plural(i.opens, 'open')}${i.untimed ? '' : ` of ${dur(i.minutes)}`}` : `a ${dur(i.max)} daily limit`} this day.`).join(' ')}</p><button class="big soft" data-a="relimit" data-v="${k}">Use today's limits for this day</button>` : '';
+      const j = C.judge(S, k, now()), added = j.items.filter(i => !i.kept && S.intentions.some(x => x.app === i.app && x.since === k)), cur = j.items.filter(i => !i.kept && S.intentions.some(x => x.app === i.app && (x.kind !== i.kind || x.opens !== i.opens || x.minutes !== i.minutes || !!x.untimed !== !!i.untimed)));
+      return (j.status === 'missed' && k >= C.addDays(today(), -7) && cur.length ? `<p class="note">${cur.map(i => `${e(i.app)} had ${i.kind === 'opens' ? `${plural(i.opens, 'open')}${i.untimed ? '' : ` of ${dur(i.minutes)}`}` : `a ${dur(i.max)} daily limit`} this day.`).join(' ')}</p><button class="big soft" data-a="relimit" data-v="${k}">Use today's limits for this day</button>` : '') + (j.status === 'missed' && k >= C.addDays(today(), -7) && added.length ? added.map(i => `<p class="note">You added the ${e(i.app)} limit this day, so time from before you set it may be counted.</p><button class="big soft" data-a="unlimit" data-v="${k}|${e(i.app)}">Don't count ${e(i.app)} this day</button>`).join('') : '');
 }
 function daySheet(k, title) {
   openSheet({
@@ -666,7 +666,7 @@ async function refresh() {
 
 const toggle = (arr, v) => { const i = arr.indexOf(v); if (i < 0) arr.push(v); else arr.splice(i, 1); return arr; };
 const A = {
-  tab(v) { tab = v; if (v === 'usage') weekAt = 0; render(); scrollTo(0, 0); }, mode(v) { mode = v; weekAt = 0; more = false; render(); }, 'by-cat'() { byCat = !byCat; more = false; render(); }, more() { more = true; render(); }, app: appSheet, cat: catSheet, 'not-counted': skipSheet, relimit: k => { act({ type: 'day.relimit', day: k }); drawSheet(); toast(C.judge(S, k, now()).status === 'kept' ? 'Updated. That day counts as kept.' : 'Updated, but you still went over that day.'); }, 'limit-app': a => editIntention(null, a), week(v) { weekAt = Math.min(0, weekAt + +v); render(); },
+  tab(v) { tab = v; if (v === 'usage') weekAt = 0; render(); scrollTo(0, 0); }, mode(v) { mode = v; weekAt = 0; more = false; render(); }, 'by-cat'() { byCat = !byCat; more = false; render(); }, more() { more = true; render(); }, app: appSheet, cat: catSheet, unlimit: v => { const [k, a] = v.split('|'); act({ type: 'day.unlimit', day: k, app: a }); drawSheet(); toast(C.judge(S, k, now()).status === 'kept' ? 'Updated. That day counts as kept.' : 'Updated, but another limit still went over.'); }, 'not-counted': skipSheet, relimit: k => { act({ type: 'day.relimit', day: k }); drawSheet(); toast(C.judge(S, k, now()).status === 'kept' ? 'Updated. That day counts as kept.' : 'Updated, but you still went over that day.'); }, 'limit-app': a => editIntention(null, a), week(v) { weekAt = Math.min(0, weekAt + +v); render(); },
   day: v => daySheet(v), close: closeSheet, save: () => sheets.at(-1)?.save?.(), settings, rewards, reward: editReward, tip, partner, shortcuts, automation, sync: lastSync, 'key-help': keyHelp, icons, 'try-pause': tryPause, goal: settings,
   review() { daySheet(C.addDays(today(), -1), 'Yesterday\'s review'); if (!S.days[today()].q.review) act({ type: 'quest', quest: 'review' }); },
   'to-block'() { $('.block').scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); $('.block .big').focus({ preventScroll: true }); },

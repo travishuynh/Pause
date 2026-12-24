@@ -419,6 +419,13 @@ export function apply(s, a, now) {
       d.plan = d.plan.map(p => { const i = s.intentions.find(x => x.app === p.app); return i ? { ...p, kind: i.kind, opens: i.opens, minutes: i.minutes, untimed: !!i.untimed } : p; });
       break;
     }
+    // A limit added partway through a day can be left out of that day, since the time before it was set doesn't count.
+    case 'day.unlimit': {
+      const k = str(a.day, 10), d = s.days[k], i = s.intentions.find(x => same(x.app, appName(a.app)));
+      if (!d?.plan || !i || i.since !== k || k >= t || k < addDays(t, -7)) break;
+      d.plan = d.plan.filter(p => !same(p.app, i.app));
+      break;
+    }
     case 'skip': s.settings.skip = names(a.value).slice(0, 30); s.settings.calls = 2; break;
     case 'wait': s.settings.wait = clamp(a.value, 0, 60, 5); break;
     case 'tz': if (validTz(a.value)) { s.settings.tz = a.value; const n = todayOf(s, now); if (n < s.last) s.last = n; if (s.created > n) s.created = n; roll(s, now); } break;

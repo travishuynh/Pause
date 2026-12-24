@@ -224,3 +224,10 @@ test('a reminder keeps one reason per line', () => {
   c.apply(s, { type: 'intention.save', value: { ...tik, reason: '1. One  thing\r\n\n2. Another\t thing\n' + 'x'.repeat(900) } }, n);
   const r = s.intentions[0].reason; assert.equal(r.split('\n').slice(0, 2).join('|'), '1. One thing|2. Another thing'); assert.ok(r.length <= 800);
 });
+
+test('a limit added partway through a day can be left out of that day', () => {
+  const s = start('2026-12-10'), k = '2026-12-22'; let n = T(k, '15:00'); c.roll(s, n); c.sync(s, 'X (133m)', null, n);
+  c.apply(s, { type: 'intention.save', value: { ...tik, app: 'X', kind: 'minutes', minutes: 45 } }, n);
+  n = T('2026-12-24', '10:00'); c.roll(s, n); assert.equal(c.judge(s, k, n).status, 'missed');
+  c.apply(s, { type: 'day.unlimit', day: k, app: 'X' }, n); assert.notEqual(c.judge(s, k, n).status, 'missed'); assert.equal(s.days[k].apps.X, 133);
+});
